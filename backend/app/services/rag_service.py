@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,45 @@ from app.core.config import settings
 VECTORSTORE_WRITE_BATCH_SIZE = 64
 DOCUMENTS_FILE = "documents.json"
 EMBEDDINGS_FILE = "embeddings.npy"
+KEYWORD_WEIGHT = 0.06
+MAX_KEYWORD_BOOST = 0.35
+
+COMMON_QUERY_TERMS = {
+    "what",
+    "which",
+    "where",
+    "when",
+    "why",
+    "how",
+    "are",
+    "the",
+    "for",
+    "and",
+    "with",
+    "from",
+    "that",
+    "this",
+    "these",
+    "those",
+    "mention",
+    "mentioned",
+    "retrieved",
+    "papers",
+    "paper",
+    "literature",
+    "answer",
+    "english",
+    "chinese",
+    "citations",
+}
+
+DOMAIN_SYNONYMS = {
+    "dendrite": {"dendrite", "dendrites", "dendritic"},
+    "inhibition": {"inhibit", "inhibition", "inhibiting", "suppress", "suppression", "suppressing", "prevent"},
+    "elimination": {"eliminate", "elimination", "eliminating", "remove", "consume", "consuming"},
+    "safety": {"safety", "safe", "short circuit", "short-circuit"},
+    "sei": {"sei", "solid electrolyte interphase", "interphase"},
+}
 
 
 class RagConfigurationError(RuntimeError):
@@ -93,6 +133,62 @@ def _read_vectorstore() -> tuple[list[dict[str, Any]], np.ndarray]:
     return documents, embeddings
 
 
+def _expanded_query_terms(question: str) -> set[str]:
+    terms = {
+        token
+        for token in re.findall(r"[a-zA-Z][a-zA-Z0-9+-]*", question.lower())
+        if len(token) >= 3 and token not in COMMON_QUERY_TERMS
+    }
+
+    if "枝晶" in question:
+        terms.update(DOMAIN_SYNONYMS["dendrite"])
+    if "抑制" in question:
+        terms.update(DOMAIN_SYNONYMS["inhibition"])
+    if "消除" in question:
+        terms.update(DOMAIN_SYNONYMS["elimination"])
+    if "界面" in question:
+        terms.update(DOMAIN_SYNONYMS["sei"])
+
+    for key, synonyms in DOMAIN_SYNONYMS.items():
+        if key in terms or terms.intersection(synonyms):
+            terms.update(synonyms)
+    return terms
+
+
+def _keyword_score(question: str, text: str) -> float:
+    terms = _expanded_query_terms(question)
+    if not terms:
+        return 0.0
+
+    lowered = text.lower()
+    score = 0.0
+    for term in terms:
+        count = lowered.count(term)
+        if count:
+            score += 1.0 + min(count - 1, 3) * 0.25
+    return score
+
+
+def _rank_documents(
+    documents: list[dict[str, Any]],
+    vector_scores: np.ndarray,
+    question: str,
+    k: int,
+) -> list[RetrievedChunk]:
+    ranked = []
+    for index, document in enumerate(documents):
+        keyword_boost = min(_keyword_score(question, document["page_content"]) * KEYWORD_WEIGHT, MAX_KEYWORD_BOOST)
+        ranked.append(
+            RetrievedChunk(
+                page_content=document["page_content"],
+                metadata=document["metadata"],
+                score=float(vector_scores[index] + keyword_boost),
+            )
+        )
+    ranked.sort(key=lambda item: item.score, reverse=True)
+    return ranked[:k]
+
+
 def ingest_documents() -> dict[str, Any]:
     _require_embedding_config()
 
@@ -152,19 +248,7 @@ def _similarity_search(question: str, k: int) -> list[RetrievedChunk]:
 
     query_embedding = _normalize_matrix([_embeddings().embed_query(question)])[0]
     scores = matrix @ query_embedding
-    top_indices = np.argsort(scores)[::-1][:k]
-
-    results = []
-    for index in top_indices:
-        document = documents[int(index)]
-        results.append(
-            RetrievedChunk(
-                page_content=document["page_content"],
-                metadata=document["metadata"],
-                score=float(scores[int(index)]),
-            )
-        )
-    return results
+    return _rank_documents(documents, scores, question, k)
 
 
 def answer_question(question: str, k: int = 5) -> dict[str, Any]:
@@ -201,7 +285,8 @@ def answer_question(question: str, k: int = 5) -> dict[str, Any]:
 
     prompt = (
         "你是电池领域文献问答助手。只允许基于给定文献片段回答。"
-        "如果文献不足以支持结论，请明确说明。回答中必须用 [1]、[2] 这样的编号引用来源。\n\n"
+        "如果文献不足以支持结论，请明确说明。回答中必须用 [1]、[2] 这样的编号引用来源。"
+        "优先提炼与用户问题直接相关的机制、材料、结构或实验条件；不要因为片段包含背景内容就忽略其中的直接证据。\n\n"
         f"用户问题：{question}\n\n"
         "本地文献片段：\n"
         + "\n\n".join(context_blocks)

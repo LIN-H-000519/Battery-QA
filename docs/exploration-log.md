@@ -95,6 +95,16 @@
   - `What strategies do the retrieved papers mention for lithium dendrite inhibition or elimination? Answer in English with citations.`
   - Returned 5 citations across multiple local PDF files.
 
+## 2026-05-28 12:10
+
+- Investigated poor RAG answer quality for dendrite inhibition/elimination.
+- Root cause: pure embedding retrieval returned high-scoring but irrelevant chunks; top results did not contain `dendrite`, `inhibit`, or `eliminate`.
+- Added a failing ranking test first, then implemented hybrid retrieval:
+  - embedding cosine score
+  - keyword/domain synonym boost for terms such as dendrite, inhibition, elimination, suppression, SEI, and safety
+- Repaired mojibake Chinese prompt literals in `rag_service.py`.
+- Re-tested the dendrite query. Retrieval now surfaces directly relevant chunks, and `/api/chat` answers with concrete strategies and citations.
+
 ## Next
 
 - Fill `.env` with a real OpenAI-compatible chat model and embedding model.

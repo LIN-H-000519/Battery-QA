@@ -64,6 +64,37 @@
 - Restarted FastAPI and confirmed `/api/health` reports both LLM and embedding configured.
 - Did not run full 10-PDF ingestion yet to avoid consuming embedding quota without explicit confirmation.
 
+## 2026-05-28 11:18
+
+- Started full 10-PDF ingestion after user confirmation.
+- First attempt failed with provider error:
+  - `input数组最大不得超过64条`
+- Root cause: `GLM-Embedding-3` limits one embedding request to at most 64 input texts, while the default LangChain embedding batch was larger.
+- Updated `OpenAIEmbeddings` with `chunk_size=64`.
+- Second attempt embedded all chunks, but Chroma persisted an incomplete HNSW index and failed on readback:
+  - `Error loading hnsw index`
+- Updated vectorstore writes to add documents in batches of 64 instead of one large Chroma write.
+- Planned rebuild: clear generated files under `storage/vectorstore/` while preserving `.gitkeep`, then run ingestion again.
+
+## 2026-05-28 11:53
+
+- Replaced Chroma persistence with a direct local vector store:
+  - `storage/vectorstore/documents.json`
+  - `storage/vectorstore/embeddings.npy`
+- Rebuilt the vector store through `POST /api/documents/ingest`.
+- Result:
+  - `paper_count=10`
+  - `ingested_chunks=1952`
+  - `embedding_dimensions=2048`
+  - elapsed time about 111 seconds
+- Verified RAG query through `POST /api/chat`; the response returned 5 citations with source PDF names, pages, snippets, and similarity scores.
+- Final health check after restart:
+  - `vectorstore_chunk_count=1952`
+  - `embedding_dimensions=2048`
+- Demo query used for validation:
+  - `What strategies do the retrieved papers mention for lithium dendrite inhibition or elimination? Answer in English with citations.`
+  - Returned 5 citations across multiple local PDF files.
+
 ## Next
 
 - Fill `.env` with a real OpenAI-compatible chat model and embedding model.

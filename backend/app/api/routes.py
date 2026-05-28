@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.log_store import add_event, recent_events
 from app.services.document_service import document_inventory
 from app.services.prediction_service import PredictionInputError, predict_soh
-from app.services.rag_service import RagConfigurationError, answer_question, ingest_documents
+from app.services.rag_service import RagConfigurationError, answer_question, ingest_documents, vectorstore_stats
 
 
 router = APIRouter()
@@ -21,10 +21,13 @@ class ChatRequest(BaseModel):
 @router.get("/health")
 def health() -> dict[str, object]:
     inventory = document_inventory()
+    stats = vectorstore_stats()
     payload = {
         "status": "ok",
         "paper_count": inventory["paper_count"],
         "papers_dir": inventory["papers_dir"],
+        "vectorstore_chunk_count": stats["chunk_count"],
+        "embedding_dimensions": stats["embedding_dimensions"],
         "llm_configured": settings.llm_ready,
         "embedding_configured": settings.embedding_ready,
         "mysql_configured": bool(settings.mysql_host and settings.mysql_user and settings.mysql_database),

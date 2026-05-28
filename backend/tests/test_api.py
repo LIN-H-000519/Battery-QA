@@ -21,6 +21,8 @@ def test_health_reports_pdf_inventory():
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["paper_count"] == 10
+    assert "vectorstore_chunk_count" in payload
+    assert "embedding_dimensions" in payload
     assert payload["llm_configured"] is False
     assert payload["embedding_configured"] is False
 

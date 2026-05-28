@@ -6,7 +6,7 @@
 
 - Frontend: React + TypeScript + Vite
 - Backend: FastAPI
-- RAG: LangChain + Chroma + OpenAI-compatible API
+- RAG: LangChain PDF processing + local NumPy vector store + OpenAI-compatible API
 - Data: MySQL 配置预留，当前 MVP 使用内存日志和本地文件
 
 ## 当前目录
@@ -16,7 +16,7 @@ backend/                 FastAPI 后端
 frontend/                React 前端
 data/papers/             本地 PDF 文献
 data/uploads/            CSV 上传目录，不提交文件内容
-storage/vectorstore/     Chroma 向量库目录，不提交文件内容
+storage/vectorstore/     本地向量库目录，不提交文件内容
 docs/exploration-log.md  实现过程记录
 docs/architecture.md     架构说明
 ```

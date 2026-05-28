@@ -1,15 +1,30 @@
 from __future__ import annotations
 
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from app.core.config import settings
 
 
-COLLECTION_NAME = "battery_papers"
+VECTORSTORE_WRITE_BATCH_SIZE = 64
+DOCUMENTS_FILE = "documents.json"
+EMBEDDINGS_FILE = "embeddings.npy"
 
 
 class RagConfigurationError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class RetrievedChunk:
+    page_content: str
+    metadata: dict[str, Any]
+    score: float
 
 
 def _require_embedding_config() -> None:
@@ -26,6 +41,14 @@ def _require_llm_config() -> None:
         )
 
 
+def _documents_path() -> Path:
+    return settings.vectorstore_dir / DOCUMENTS_FILE
+
+
+def _embeddings_path() -> Path:
+    return settings.vectorstore_dir / EMBEDDINGS_FILE
+
+
 def _embeddings():
     import httpx
     from langchain_openai import OpenAIEmbeddings
@@ -34,18 +57,40 @@ def _embeddings():
         api_key=settings.embedding_api_key,
         base_url=settings.embedding_base_url,
         model=settings.embedding_model,
+        chunk_size=64,
         http_client=httpx.Client(trust_env=False, timeout=60),
     )
 
 
-def _vectorstore():
-    from langchain_chroma import Chroma
+def _normalize_matrix(values: list[list[float]]) -> np.ndarray:
+    matrix = np.asarray(values, dtype=np.float32)
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    norms[norms == 0] = 1
+    return matrix / norms
 
-    return Chroma(
-        collection_name=COLLECTION_NAME,
-        embedding_function=_embeddings(),
-        persist_directory=str(settings.vectorstore_dir),
-    )
+
+def _write_vectorstore(documents: list[dict[str, Any]], embeddings: np.ndarray) -> None:
+    settings.vectorstore_dir.mkdir(parents=True, exist_ok=True)
+    documents_tmp = _documents_path().with_suffix(".json.tmp")
+    embeddings_tmp = _embeddings_path().with_suffix(".npy.tmp")
+
+    documents_tmp.write_text(json.dumps(documents, ensure_ascii=False, indent=2), encoding="utf-8")
+    with embeddings_tmp.open("wb") as handle:
+        np.save(handle, embeddings)
+
+    os.replace(documents_tmp, _documents_path())
+    os.replace(embeddings_tmp, _embeddings_path())
+
+
+def _read_vectorstore() -> tuple[list[dict[str, Any]], np.ndarray]:
+    if not _documents_path().exists() or not _embeddings_path().exists():
+        return [], np.empty((0, 0), dtype=np.float32)
+
+    documents = json.loads(_documents_path().read_text(encoding="utf-8"))
+    embeddings = np.load(_embeddings_path())
+    if len(documents) != embeddings.shape[0]:
+        raise RuntimeError("Vectorstore documents and embeddings are out of sync.")
+    return documents, embeddings
 
 
 def ingest_documents() -> dict[str, Any]:
@@ -70,18 +115,56 @@ def ingest_documents() -> dict[str, Any]:
             page.metadata["file_name"] = pdf_path.name
         chunks.extend(splitter.split_documents(pages))
 
-    store = _vectorstore()
-    ids = [
-        f"{chunk.metadata.get('paper_id', 'paper')}:p{chunk.metadata.get('page', 0)}:c{index}"
-        for index, chunk in enumerate(chunks)
-    ]
-    store.add_documents(chunks, ids=ids)
+    documents = []
+    texts = []
+    for index, chunk in enumerate(chunks):
+        chunk_id = f"{chunk.metadata.get('paper_id', 'paper')}:p{chunk.metadata.get('page', 0)}:c{index}"
+        documents.append(
+            {
+                "id": chunk_id,
+                "page_content": chunk.page_content,
+                "metadata": chunk.metadata,
+            }
+        )
+        texts.append(chunk.page_content)
+
+    embedding_client = _embeddings()
+    embedding_values: list[list[float]] = []
+    for start in range(0, len(texts), VECTORSTORE_WRITE_BATCH_SIZE):
+        end = start + VECTORSTORE_WRITE_BATCH_SIZE
+        embedding_values.extend(embedding_client.embed_documents(texts[start:end]))
+
+    matrix = _normalize_matrix(embedding_values)
+    _write_vectorstore(documents, matrix)
 
     return {
         "ingested_chunks": len(chunks),
         "paper_count": len(pdf_files),
         "vectorstore_dir": str(settings.vectorstore_dir),
+        "vectorstore_files": [DOCUMENTS_FILE, EMBEDDINGS_FILE],
     }
+
+
+def _similarity_search(question: str, k: int) -> list[RetrievedChunk]:
+    documents, matrix = _read_vectorstore()
+    if not documents:
+        return []
+
+    query_embedding = _normalize_matrix([_embeddings().embed_query(question)])[0]
+    scores = matrix @ query_embedding
+    top_indices = np.argsort(scores)[::-1][:k]
+
+    results = []
+    for index in top_indices:
+        document = documents[int(index)]
+        results.append(
+            RetrievedChunk(
+                page_content=document["page_content"],
+                metadata=document["metadata"],
+                score=float(scores[int(index)]),
+            )
+        )
+    return results
 
 
 def answer_question(question: str, k: int = 5) -> dict[str, Any]:
@@ -91,8 +174,7 @@ def answer_question(question: str, k: int = 5) -> dict[str, Any]:
     import httpx
     from langchain_openai import ChatOpenAI
 
-    store = _vectorstore()
-    docs = store.similarity_search(question, k=k)
+    docs = _similarity_search(question, k=k)
     if not docs:
         return {
             "answer": "没有检索到足够相关的本地文献片段。请先导入 PDF 文献后再提问。",
@@ -112,6 +194,7 @@ def answer_question(question: str, k: int = 5) -> dict[str, Any]:
                 "id": citation_id,
                 "file_name": source,
                 "page": page,
+                "score": round(doc.score, 6),
                 "snippet": doc.page_content[:320],
             }
         )
@@ -136,4 +219,14 @@ def answer_question(question: str, k: int = 5) -> dict[str, Any]:
         "answer": response.content,
         "citations": citations,
         "retrieved_chunks": citations,
+    }
+
+
+def vectorstore_stats() -> dict[str, Any]:
+    documents, matrix = _read_vectorstore()
+    return {
+        "chunk_count": len(documents),
+        "embedding_dimensions": int(matrix.shape[1]) if matrix.size else 0,
+        "documents_file": str(_documents_path()),
+        "embeddings_file": str(_embeddings_path()),
     }

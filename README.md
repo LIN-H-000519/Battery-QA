@@ -1,64 +1,58 @@
-# AI 电池智能问答系统 MVP
+# Battery QA
 
-这是面向面试展示的 AI 电池智能问答系统 MVP。当前版本已经打通前后端真实联动、本地 PDF RAG、引用展示、CSV SOH 预测、后端状态面板和可选 MySQL 持久化。CSV 寿命预测模块复用了 Task 1 的半经验 SOH 衰退算法。
+Battery QA is a full-stack demo application for battery literature question answering and SOH prediction.
 
-## 技术栈
+The backend indexes local battery PDF papers, retrieves relevant evidence with a hybrid RAG pipeline, and generates citation-grounded answers with an OpenAI-compatible chat model. The frontend provides a React interface for asking questions, inspecting retrieval evidence, uploading CSV battery health data, and viewing backend status.
 
-- Frontend: React + TypeScript + Vite
-- Backend: FastAPI + NumPy/SciPy
-- RAG: LangChain PDF processing + local NumPy vector store + BM25/Dense/Domain hybrid retrieval + OpenAI-compatible API
-- Data: local vector store + optional MySQL persistence
+## Features
 
-## 当前目录
+- Local PDF ingestion with LangChain PDF loading and text splitting.
+- Hybrid retrieval with Dense embedding similarity, BM25 keyword retrieval, battery-domain term matching, and RRF fusion.
+- Citation-grounded answers with source file names, pages, snippets, route labels, and retrieval scores.
+- CSV-based battery SOH prediction using smoothing and a semi-empirical degradation model.
+- Optional MySQL persistence for system events, chat records, prediction records, and ingest runs.
+- React + TypeScript frontend with live backend status and prediction charts.
+
+## Repository Layout
 
 ```text
-backend/                 FastAPI 后端
-frontend/                React 前端
-data/papers/             本地 PDF 文献
-data/uploads/            CSV 上传目录，不提交文件内容
-storage/vectorstore/     本地向量库目录，不提交文件内容
-docs/exploration-log.md  实现过程记录
-docs/architecture.md     架构说明
-docs/demo-checklist.md   面试演示流程
-docs/mysql-setup.md      MySQL 本机启用说明
-data/examples/           可提交的演示样例
+backend/                 FastAPI backend
+backend/app/services/    RAG, document, and prediction services
+backend/tests/           API and retrieval tests
+frontend/                React + TypeScript + Vite frontend
+data/papers/             Local battery PDF corpus
+data/examples/           Example retrieval questions and SOH CSV files
+data/uploads/            Runtime upload directory, ignored except .gitkeep
+docs/architecture.md     System architecture notes
+docs/mysql-setup.md      Optional MySQL setup guide
+scripts/setup_mysql.ps1  Helper script for local MySQL initialization
+storage/vectorstore/     Runtime vector store directory, ignored except .gitkeep
 ```
 
-`data/examples/retrieval_eval_questions.json` contains 20 fixed Chinese/English retrieval questions for regression checks and interview discussion.
+## Requirements
 
-## 后端启动
+- Python 3.11 recommended
+- Node.js 20 or newer
+- Optional: MySQL Server 8.x
+- OpenAI-compatible chat and embedding endpoints
+
+## Backend Setup
+
+Create and activate a virtual environment:
 
 ```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-健康检查：
+Copy the environment template and fill in model credentials:
 
 ```powershell
-Invoke-RestMethod http://localhost:8000/api/health
+Copy-Item .env.example .env
 ```
 
-## 前端启动
-
-本仓库已在 `.tools/node-v22.22.3-win-x64/` 安装便携版 Node.js 22。新终端里可以先把它放到当前会话 PATH 前面：
-
-```powershell
-$env:PATH=(Resolve-Path ".\.tools\node-v22.22.3-win-x64").Path + ";" + $env:PATH
-node -v
-```
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-默认前端访问 `http://localhost:5173`，后端地址默认 `http://localhost:8000`。
-
-## 大模型配置
-
-复制 `.env.example` 为 `.env`，然后填写 OpenAI-compatible 服务：
+Required model fields:
 
 ```env
 OPENAI_API_KEY=
@@ -67,31 +61,93 @@ CHAT_MODEL=
 EMBEDDING_API_KEY=
 EMBEDDING_BASE_URL=
 EMBEDDING_MODEL=
-MYSQL_HOST=
-MYSQL_PORT=3306
-MYSQL_USER=
-MYSQL_PASSWORD=
-MYSQL_DATABASE=
 ```
 
-未填写 LLM / embedding 时，`/api/chat` 和 `/api/documents/ingest` 会返回配置缺失提示，框架仍可启动。未填写 MySQL 时，系统会使用内存日志并在 health 中显示 MySQL 未配置。
+Start the backend:
 
-## MySQL 启用
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --port 8000
+```
 
-如果本机已经安装 MySQL Server 8.x，可从项目根目录运行：
+Check health:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/health
+```
+
+## Frontend Setup
+
+Install dependencies and start Vite:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open:
+
+```text
+http://127.0.0.1:5173
+```
+
+By default the frontend calls the backend at `http://localhost:8000`. Set `VITE_API_BASE_URL` if your backend uses a different address.
+
+## Ingest PDF Papers
+
+Place PDF files in:
+
+```text
+data/papers/
+```
+
+Then call the ingest endpoint:
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/documents/ingest
+```
+
+The generated vector store is written to `storage/vectorstore/` and is intentionally not committed.
+
+## SOH Prediction CSV
+
+Upload a CSV with these columns:
+
+```text
+cycle,soh
+```
+
+Example files are available in `data/examples/`.
+
+## Optional MySQL
+
+The app runs without MySQL. When MySQL is configured, records are persisted in database tables instead of only being shown in memory.
+
+Initialize a local database:
 
 ```powershell
 .\scripts\setup_mysql.ps1 -WriteEnv
 ```
 
-脚本会创建 `battery_qa` 数据库和 `battery_qa_user` 用户，并把连接信息写入本地 `.env`。详细步骤见 `docs/mysql-setup.md`。
+Then restart the backend and check `/api/health`. More details are in `docs/mysql-setup.md`.
 
-## 面试演示
+## Tests
 
-推荐按 `docs/demo-checklist.md` 走完整演示：
+Run backend tests:
 
-1. 启动后端和前端。
-2. 确认右侧状态面板显示 10 篇 PDF、向量库 chunk 数和模型配置状态。
-3. 使用页面里的示例问题测试 RAG 回答和引用。
-4. 上传 `data/examples/soh_sample.csv` 测试 SOH 预测曲线。
-5. 查看右侧最近日志，证明请求由后端真实处理。
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Build the frontend:
+
+```powershell
+cd frontend
+npm run build
+```
+
+## Notes
+
+- Do not commit `.env`; it is ignored by default.
+- Runtime uploads, logs, frontend build output, dependencies, and vector store files are ignored.
+- The PDF corpus in `data/papers/` is included so the demo can be reproduced locally.

@@ -31,4 +31,4 @@ Chroma was initially tested, but its local HNSW index failed to read back reliab
 
 The current retrieval layer is a lightweight hybrid system rather than pure vector search. Dense retrieval uses the configured embedding model, sparse retrieval uses a local BM25 implementation over chunk text, and a domain route boosts bilingual battery terms such as dendrite, SEI, electrolyte, solvation, lithium plating, and Coulombic efficiency. The three candidate lists are fused with reciprocal rank fusion and then packed with a per-source cap so one PDF cannot dominate all final citations.
 
-`data/examples/retrieval_eval_questions.json` provides 20 fixed Chinese/English questions for regression testing and interview explanation. These cases should be expanded before any serious weight tuning or embedding model comparison.
+`data/examples/retrieval_eval_questions.json` provides 30 abstract-aligned question/document pairs, with 3 questions for each local PDF. These cases are used for regression testing and interview explanation before any serious weight tuning or embedding model comparison.

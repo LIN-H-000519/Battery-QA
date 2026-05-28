@@ -274,6 +274,31 @@ input[type="file"] {
   font-weight: 700;
 }
 
+.score-guide {
+  border-left: 3px solid #7a9b7d;
+  color: #33443a;
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 14px;
+  padding-left: 12px;
+}
+
+.score-guide strong {
+  color: #163b2a;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.score-guide p {
+  margin: 4px 0;
+}
+
+.score-guide.compact {
+  font-size: 12px;
+  margin-bottom: 12px;
+  margin-top: 4px;
+}
+
 .matched-terms {
   color: #607267;
   font-size: 13px;

@@ -31,6 +31,13 @@ storage/vectorstore/*
 logs/
 .tools/
 
+# Local task/interview notes
+LLM Algorithm Engineer.md
+docs/interview-system-guide.md
+docs/demo-checklist.md
+docs/exploration-log.md
+docs/superpowers/
+
 # OS / editor
 .DS_Store
 Thumbs.db

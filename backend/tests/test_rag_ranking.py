@@ -94,7 +94,8 @@ def test_retrieval_eval_set_covers_chinese_and_english_questions():
     eval_path = Path(__file__).resolve().parents[2] / "data" / "examples" / "retrieval_eval_questions.json"
     cases = json.loads(eval_path.read_text(encoding="utf-8"))
 
-    assert len(cases) == 20
-    assert sum(case["language"] == "zh" for case in cases) == 10
-    assert sum(case["language"] == "en" for case in cases) == 10
+    assert len(cases) == 30
+    assert len({case["document_file"] for case in cases}) == 10
+    assert all(sum(case["document_file"] == document for case in cases) == 3 for document in {case["document_file"] for case in cases})
     assert all(case["expected_terms"] for case in cases)
+    assert all(case["document_file"].endswith(".pdf") for case in cases)

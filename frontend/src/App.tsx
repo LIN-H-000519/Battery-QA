@@ -99,17 +99,23 @@ type DatabaseSummary = {
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 const EXAMPLE_QUESTIONS = [
-  "锂枝晶如何抑制？请用中文回答并给出引用。",
-  "电解液溶剂化结构会如何影响锂金属负极的 SEI？",
-  "局部高浓度电解液对锂金属电池安全性有什么帮助？",
-  "固态电解质界面为什么会影响循环寿命？",
-  "库伦效率和析锂之间有什么关系？请结合文献回答。",
-  "请分析适用于 600 Wh/kg 锂金属液态电池的电解液设计思路。",
-  "What strategies do the retrieved papers mention for lithium dendrite inhibition or elimination? Answer in English with citations.",
-  "How does electrolyte solvation structure influence SEI formation on lithium metal anodes?",
-  "What do the papers say about localized high concentration electrolytes for lithium metal batteries?",
-  "Which electrolyte design factors are relevant for safe lithium metal batteries? Answer with citations.",
-  "How do Coulombic efficiency and lithium plating relate to cycle life?"
+  "为什么锂枝晶会导致锂金属电池循环效率差和安全风险？",
+  "优化未来电池生产过程最多可以节省多少能耗？",
+  "学术研究和产业市场需求之间为什么会存在明显差距？",
+  "钝化表面层为什么会影响锂离子跨界面传输和电池循环寿命？",
+  "What holistic approach is needed to improve energy density while maintaining lifetime and safety?",
+  "高镍 NMC 与锂金属负极组合时，哪些因素会限制容量利用和循环寿命？",
+  "为什么正极材料限制了锂离子电池能量密度并主导电池成本？",
+  "电解液的离子传输和锂离子溶剂化为什么会影响电池性能？",
+  "一个有前景的锂金属电池电解液需要同时满足哪些要求？",
+  "非水电解液中稳定锂金属负极有哪些主要策略？"
+];
+
+const RETRIEVAL_SCORE_NOTES = [
+  "Dense：向量语义相似度，越高表示片段语义越接近问题。",
+  "BM25：关键词稀疏检索分数，越高表示问题词和扩展词命中更强。",
+  "Domain：电池领域术语匹配分，例如 dendrite、SEI、electrolyte、solvation。",
+  "RRF：多路召回排名融合分，表示 Dense、BM25、Domain 综合排名贡献。"
 ];
 
 function App() {
@@ -308,9 +314,11 @@ function App() {
                     <span>{search.search_strategy.fusion}</span>
                   </div>
                 )}
+                <RetrievalScoreGuide />
               </article>
               <aside className="citation-panel">
                 <h3>Top-K 检索证据</h3>
+                <RetrievalScoreGuide compact />
                 {search.results.map((citation) => (
                   <CitationCard citation={citation} key={`search-${citation.id}-${citation.chunk_id}`} />
                 ))}
@@ -325,6 +333,7 @@ function App() {
               </article>
               <aside className="citation-panel">
                 <h3>引用来源</h3>
+                <RetrievalScoreGuide compact />
                 {chat.citations.map((citation) => (
                   <CitationCard citation={citation} key={`${citation.id}-${citation.file_name}-${citation.page}`} />
                 ))}
@@ -373,6 +382,17 @@ function App() {
         </div>
       </aside>
     </main>
+  );
+}
+
+function RetrievalScoreGuide({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={compact ? "score-guide compact" : "score-guide"}>
+      <strong>检索指标说明</strong>
+      {RETRIEVAL_SCORE_NOTES.map((note) => (
+        <p key={note}>{note}</p>
+      ))}
+    </div>
   );
 }
 

@@ -1,122 +1,242 @@
 [
   {
-    "id": "zh-dendrite-suppression",
+    "id": "cheng-safe-anode-zh-1",
     "language": "zh",
-    "question": "锂枝晶如何抑制或消除？",
-    "expected_terms": ["dendrite", "suppress", "inhibition", "elimination"]
+    "document_file": "Cheng-2017-Chemical Reviews-Toward Safe Lithium Metal Anode in Rechargeable Batteries A Review.pdf",
+    "question": "为什么锂枝晶会导致锂金属电池循环效率差和安全风险？",
+    "focus": "dendrite growth, cycling efficiency, safety concerns",
+    "expected_terms": ["lithium dendrite", "cycling efficiency", "safety"]
   },
   {
-    "id": "zh-sei-lithium-metal",
+    "id": "cheng-safe-anode-en-2",
+    "language": "en",
+    "document_file": "Cheng-2017-Chemical Reviews-Toward Safe Lithium Metal Anode in Rechargeable Batteries A Review.pdf",
+    "question": "What mechanisms does the review discuss for SEI formation and lithium dendrite nucleation on lithium metal anodes?",
+    "focus": "SEI formation and dendrite nucleation",
+    "expected_terms": ["SEI", "dendrite nucleation", "lithium metal anode"]
+  },
+  {
+    "id": "cheng-safe-anode-zh-3",
     "language": "zh",
-    "question": "SEI 界面如何影响锂金属负极的稳定性？",
-    "expected_terms": ["sei", "interphase", "lithium metal anode"]
+    "document_file": "Cheng-2017-Chemical Reviews-Toward Safe Lithium Metal Anode in Rechargeable Batteries A Review.pdf",
+    "question": "这篇综述提出了哪些抑制锂金属负极枝晶生长的策略？",
+    "focus": "strategies to suppress dendrite growth",
+    "expected_terms": ["suppress dendrite", "lithium metal anode", "strategy"]
   },
   {
-    "id": "zh-solvation",
+    "id": "degen-production-energy-en-1",
+    "language": "en",
+    "document_file": "Degen-2023-Nature Energy-Energy consumption of current and future production of lithium-ion and post lithium-ion battery cells.pdf",
+    "question": "How much energy could global LIB and post-LIB cell production consume if no optimization measures are taken?",
+    "focus": "macro-economic production energy consumption",
+    "expected_terms": ["energy consumption", "130,000 GWh", "production"]
+  },
+  {
+    "id": "degen-production-energy-zh-2",
     "language": "zh",
-    "question": "电解液溶剂化结构对锂离子传输和界面形成有什么作用？",
-    "expected_terms": ["electrolyte", "solvation", "coordination"]
+    "document_file": "Degen-2023-Nature Energy-Energy consumption of current and future production of lithium-ion and post lithium-ion battery cells.pdf",
+    "question": "后锂离子电池在单位电芯能量生产能耗上相比锂离子电池有什么差别？",
+    "focus": "cell-level energy consumption comparison",
+    "expected_terms": ["post lithium-ion", "LIB", "produced cell energy"]
   },
   {
-    "id": "zh-ionic-liquid",
+    "id": "degen-production-energy-zh-3",
     "language": "zh",
-    "question": "离子液体电解液与锂负极相容性如何？",
-    "expected_terms": ["ionic liquid", "electrolyte", "lithium anode"]
+    "document_file": "Degen-2023-Nature Energy-Energy consumption of current and future production of lithium-ion and post lithium-ion battery cells.pdf",
+    "question": "优化未来电池生产过程最多可以节省多少能耗？",
+    "focus": "future production optimization and energy savings",
+    "expected_terms": ["optimize", "save", "66%"]
   },
   {
-    "id": "zh-lhce",
+    "id": "frith-future-lithium-zh-1",
     "language": "zh",
-    "question": "局部高浓度电解液为什么可能改善锂金属电池安全性？",
-    "expected_terms": ["localized high concentration electrolyte", "lhce", "safety"]
+    "document_file": "Frith-2023-Nature Communications-A non-academic perspective on the future of lithium-based batteries.pdf",
+    "question": "学术研究和产业市场需求之间为什么会存在明显差距？",
+    "focus": "gap between academic research and industrial market needs",
+    "expected_terms": ["academic research", "industrial market needs", "gap"]
   },
   {
-    "id": "zh-coulombic-efficiency",
+    "id": "frith-future-lithium-en-2",
+    "language": "en",
+    "document_file": "Frith-2023-Nature Communications-A non-academic perspective on the future of lithium-based batteries.pdf",
+    "question": "Which metrics and industrial constraints should be considered when developing new lithium-based battery technologies?",
+    "focus": "industry metrics, supply chain, sustainability, cost",
+    "expected_terms": ["metrics", "supply chains", "system-level cost"]
+  },
+  {
+    "id": "frith-future-lithium-zh-3",
     "language": "zh",
-    "question": "库伦效率和锂沉积可逆性之间有什么关系？",
-    "expected_terms": ["coulombic efficiency", "reversibility", "deposition"]
+    "document_file": "Frith-2023-Nature Communications-A non-academic perspective on the future of lithium-based batteries.pdf",
+    "question": "为什么新电池材料不能只看单一性能指标，而要同时考虑多种性能？",
+    "focus": "performance aspects in unison",
+    "expected_terms": ["performance", "new material", "technology"]
   },
   {
-    "id": "zh-cycle-life",
+    "id": "goodenough-perspective-en-1",
+    "language": "en",
+    "document_file": "Goodenough-2013-Journal of the American Chemical Society-The Li-Ion Rechargeable Battery A Perspective.pdf",
+    "question": "How does a rechargeable battery store and release electrical energy according to Goodenough and Park?",
+    "focus": "basic working principle of rechargeable batteries",
+    "expected_terms": ["electrodes", "electrolyte", "electrical energy"]
+  },
+  {
+    "id": "goodenough-perspective-zh-2",
     "language": "zh",
-    "question": "哪些因素会影响锂金属电池循环寿命？",
-    "expected_terms": ["cycle life", "cycling stability", "lithium metal"]
+    "document_file": "Goodenough-2013-Journal of the American Chemical Society-The Li-Ion Rechargeable Battery A Perspective.pdf",
+    "question": "可充电电池的安全性、能量密度、寿命和制造成本为什么都是关键参数？",
+    "focus": "critical battery parameters",
+    "expected_terms": ["safety", "energy", "cycle life", "cost"]
   },
   {
-    "id": "zh-solid-electrolyte",
+    "id": "goodenough-perspective-zh-3",
     "language": "zh",
-    "question": "固态电解质界面对锂金属负极有什么影响？",
-    "expected_terms": ["solid electrolyte", "interface", "lithium metal anode"]
+    "document_file": "Goodenough-2013-Journal of the American Chemical Society-The Li-Ion Rechargeable Battery A Perspective.pdf",
+    "question": "钝化表面层为什么会影响锂离子跨界面传输和电池循环寿命？",
+    "focus": "passivating surface layer and cycle life",
+    "expected_terms": ["passivating surface layer", "Li transfer", "cycle life"]
   },
   {
-    "id": "zh-plating",
+    "id": "grey-2030-vision-zh-1",
     "language": "zh",
-    "question": "析锂或锂沉积不均匀会带来什么风险？",
-    "expected_terms": ["lithium plating", "deposition", "safety"]
+    "document_file": "Grey-2020-Nature Communications-Prospects for lithium-ion batteries and beyond a 2030 vision.pdf",
+    "question": "为什么不能简单认为传统锂离子电池时代快结束了？",
+    "focus": "continuing relevance of conventional lithium-ion batteries",
+    "expected_terms": ["conventional", "lithium-ion batteries", "2030"]
   },
   {
-    "id": "zh-high-energy",
+    "id": "grey-2030-vision-en-2",
+    "language": "en",
+    "document_file": "Grey-2020-Nature Communications-Prospects for lithium-ion batteries and beyond a 2030 vision.pdf",
+    "question": "What holistic approach is needed to improve energy density while maintaining lifetime and safety?",
+    "focus": "energy density, lifetime, safety tradeoff",
+    "expected_terms": ["higher energy density", "lifetime", "safety"]
+  },
+  {
+    "id": "grey-2030-vision-zh-3",
     "language": "zh",
-    "question": "600 Wh/kg 锂金属液态电池需要怎样的电解液设计？",
-    "expected_terms": ["lithium metal", "electrolyte", "safety"]
+    "document_file": "Grey-2020-Nature Communications-Prospects for lithium-ion batteries and beyond a 2030 vision.pdf",
+    "question": "下一代电池路线中哪些方向需要基础科学突破？",
+    "focus": "fundamental science for next-generation batteries",
+    "expected_terms": ["fundamental science", "next generation", "battery systems"]
   },
   {
-    "id": "en-dendrite-suppression",
-    "language": "en",
-    "question": "What strategies are mentioned for lithium dendrite inhibition or elimination?",
-    "expected_terms": ["dendrite", "suppression", "elimination"]
+    "id": "liu-high-energy-zh-1",
+    "language": "zh",
+    "document_file": "Liu-2019-Nature Energy-Pathways for practical high-energy long-cycling lithium metal batteries.pdf",
+    "question": "实用高能长循环锂金属电池为什么需要从电芯层面分析？",
+    "focus": "cell-level analysis for practical lithium metal batteries",
+    "expected_terms": ["cell-level", "high-energy", "long-cycling"]
   },
   {
-    "id": "en-sei-formation",
+    "id": "liu-high-energy-en-2",
     "language": "en",
-    "question": "How does electrolyte solvation structure influence SEI formation?",
-    "expected_terms": ["solvation", "SEI", "interphase"]
+    "document_file": "Liu-2019-Nature Energy-Pathways for practical high-energy long-cycling lithium metal batteries.pdf",
+    "question": "What cell-level conditions are needed for rechargeable lithium metal batteries to exceed 350 Wh kg-1 and approach 500 Wh kg-1?",
+    "focus": "cell-level requirements for high specific energy",
+    "expected_terms": ["350 Wh kg", "500 Wh kg", "cell energy"]
   },
   {
-    "id": "en-lithium-plating",
-    "language": "en",
-    "question": "How does lithium plating affect Coulombic efficiency and cycle life?",
-    "expected_terms": ["lithium plating", "coulombic efficiency", "cycle life"]
+    "id": "liu-high-energy-zh-3",
+    "language": "zh",
+    "document_file": "Liu-2019-Nature Energy-Pathways for practical high-energy long-cycling lithium metal batteries.pdf",
+    "question": "高镍 NMC 与锂金属负极组合时，哪些因素会限制容量利用和循环寿命？",
+    "focus": "high-Ni NMC, lithium metal, capacity utilization, cycle life",
+    "expected_terms": ["high-Ni NMC", "cycle life", "active materials"]
   },
   {
-    "id": "en-lhce",
+    "id": "manthiram-cathode-en-1",
     "language": "en",
-    "question": "What do the papers say about localized high concentration electrolytes?",
-    "expected_terms": ["localized high concentration electrolyte", "lhce", "electrolyte"]
+    "document_file": "Manthiram-2020-Nature Communications-A reflection on lithium-ion battery cathode chemistry.pdf",
+    "question": "Why have lithium-ion batteries dominated portable electronics and begun enabling vehicle electrification?",
+    "focus": "higher energy density and cathode materials",
+    "expected_terms": ["portable electronics", "vehicle electrification", "energy density"]
   },
   {
-    "id": "en-ionic-liquid",
-    "language": "en",
-    "question": "What is the role of room-temperature ionic liquids in lithium battery electrolytes?",
-    "expected_terms": ["ionic liquid", "electrolyte", "lithium"]
+    "id": "manthiram-cathode-zh-2",
+    "language": "zh",
+    "document_file": "Manthiram-2020-Nature Communications-A reflection on lithium-ion battery cathode chemistry.pdf",
+    "question": "为什么正极材料限制了锂离子电池能量密度并主导电池成本？",
+    "focus": "cathodes limit energy density and dominate cost",
+    "expected_terms": ["cathodes", "energy density", "cost"]
   },
   {
-    "id": "en-solid-electrolyte",
-    "language": "en",
-    "question": "How do solid electrolytes change the lithium metal interface?",
-    "expected_terms": ["solid electrolyte", "interface", "lithium metal"]
+    "id": "manthiram-cathode-zh-3",
+    "language": "zh",
+    "document_file": "Manthiram-2020-Nature Communications-A reflection on lithium-ion battery cathode chemistry.pdf",
+    "question": "层状、尖晶石和聚阴离子三类氧化物正极的发展有什么意义？",
+    "focus": "three oxide cathode families",
+    "expected_terms": ["layered", "spinel", "polyanion"]
   },
   {
-    "id": "en-safety",
-    "language": "en",
-    "question": "Which electrolyte design factors are relevant for safe lithium metal batteries?",
-    "expected_terms": ["electrolyte", "safety", "lithium metal"]
+    "id": "xu-electrolytes-zh-1",
+    "language": "zh",
+    "document_file": "Xu-2014-Chemical Reviews-Electrolytes and Interphases in Li-Ion Batteries and Beyond.pdf",
+    "question": "电解液的离子传输和锂离子溶剂化为什么会影响电池性能？",
+    "focus": "ion transport and Li solvation in electrolytes",
+    "expected_terms": ["ion transport", "Li solvation", "electrolyte"]
   },
   {
-    "id": "en-cycle-retention",
+    "id": "xu-electrolytes-en-2",
     "language": "en",
-    "question": "What mechanisms are connected to capacity retention during cycling?",
-    "expected_terms": ["capacity retention", "cycling stability", "SEI"]
+    "document_file": "Xu-2014-Chemical Reviews-Electrolytes and Interphases in Li-Ion Batteries and Beyond.pdf",
+    "question": "What electrolyte components and additives are reviewed for stabilizing Li-ion batteries?",
+    "focus": "electrolyte components, salts, additives, interphases",
+    "expected_terms": ["solvents", "lithium salts", "additives"]
   },
   {
-    "id": "en-solvent-salt",
-    "language": "en",
-    "question": "How do solvents and lithium salts affect electrolyte behavior?",
-    "expected_terms": ["solvent", "salt", "electrolyte"]
+    "id": "xu-electrolytes-zh-3",
+    "language": "zh",
+    "document_file": "Xu-2014-Chemical Reviews-Electrolytes and Interphases in Li-Ion Batteries and Beyond.pdf",
+    "question": "人工界面层和阴阳极界面对电池退化与稳定化有什么作用？",
+    "focus": "artificial interphases and degradation stabilization",
+    "expected_terms": ["artificial interphases", "degradation", "stabilization"]
   },
   {
-    "id": "en-high-energy",
+    "id": "yu-solvent-design-en-1",
     "language": "en",
-    "question": "What electrolyte requirements matter for high energy lithium metal cells?",
-    "expected_terms": ["electrolyte", "lithium metal", "high energy"]
+    "document_file": "Yu-2020-Nature Energy-Molecular design for electrolyte solvents enabling energy-dense and long-cycling lithium metal batteries.pdf",
+    "question": "Why is electrolyte engineering critical for enabling lithium metal anodes in energy-dense long-cycling batteries?",
+    "focus": "electrolyte engineering, SEI structure and chemistry",
+    "expected_terms": ["electrolyte engineering", "SEI", "lithium metal anodes"]
+  },
+  {
+    "id": "yu-solvent-design-zh-2",
+    "language": "zh",
+    "document_file": "Yu-2020-Nature Energy-Molecular design for electrolyte solvents enabling energy-dense and long-cycling lithium metal batteries.pdf",
+    "question": "一个有前景的锂金属电池电解液需要同时满足哪些要求？",
+    "focus": "simultaneous electrolyte requirements",
+    "expected_terms": ["Coulombic efficiency", "lean electrolyte", "oxidative stability"]
+  },
+  {
+    "id": "yu-solvent-design-zh-3",
+    "language": "zh",
+    "document_file": "Yu-2020-Nature Energy-Molecular design for electrolyte solvents enabling energy-dense and long-cycling lithium metal batteries.pdf",
+    "question": "高浓度和局部高浓度电解液为什么能改善锂金属电池循环性能？",
+    "focus": "high-concentration and localized high-concentration electrolytes",
+    "expected_terms": ["high-concentration electrolytes", "localized high-concentration", "Li solvation"]
+  },
+  {
+    "id": "zhang-nonaqueous-en-1",
+    "language": "en",
+    "document_file": "Zhang-2017-Chemical Reviews-Lithium Metal Anodes with Nonaqueous Electrolytes.pdf",
+    "question": "Why were lithium metal batteries revived as an alternative to graphite-based lithium-ion batteries?",
+    "focus": "higher energy density of lithium metal batteries",
+    "expected_terms": ["lithium metal batteries", "graphite-based", "energy density"]
+  },
+  {
+    "id": "zhang-nonaqueous-zh-2",
+    "language": "zh",
+    "document_file": "Zhang-2017-Chemical Reviews-Lithium Metal Anodes with Nonaqueous Electrolytes.pdf",
+    "question": "非水电解液中稳定锂金属负极有哪些主要策略？",
+    "focus": "strategies for stabilizing lithium metal anodes",
+    "expected_terms": ["nonaqueous electrolytes", "surface coatings", "localized high-concentration"]
+  },
+  {
+    "id": "zhang-nonaqueous-zh-3",
+    "language": "zh",
+    "document_file": "Zhang-2017-Chemical Reviews-Lithium Metal Anodes with Nonaqueous Electrolytes.pdf",
+    "question": "无负极锂电池和人工 SEI 为什么被认为有助于实用化锂金属电池？",
+    "focus": "anode-free lithium batteries and artificial SEI",
+    "expected_terms": ["anode-free", "artificial SEI", "practical conditions"]
   }
 ]

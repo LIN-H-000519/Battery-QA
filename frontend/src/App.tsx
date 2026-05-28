@@ -4,15 +4,22 @@ type Health = {
   status: string;
   paper_count: number;
   papers_dir: string;
+  vectorstore_chunk_count: number;
+  embedding_dimensions: number;
   llm_configured: boolean;
   embedding_configured: boolean;
   mysql_configured: boolean;
+  mysql_available: boolean;
+  mysql_message: string;
 };
 
 type Citation = {
   id: string;
+  chunk_id?: string;
   file_name: string;
   page: number | null;
+  score?: number;
+  matched_terms?: string[];
   snippet: string;
 };
 
@@ -20,6 +27,12 @@ type ChatResponse = {
   answer: string;
   citations: Citation[];
   retrieved_chunks: Citation[];
+};
+
+type SearchResponse = {
+  question: string;
+  expanded_terms: string[];
+  results: Citation[];
 };
 
 type Point = {
@@ -30,7 +43,24 @@ type Point = {
 type PredictionResponse = {
   file_name: string;
   method: string;
+  model_note: string;
+  metrics: {
+    mae: number;
+    rmse: number;
+    r2: number | null;
+    eol_cycle_at_80_soh: number | null;
+    hampel_outliers: number;
+    smoothing_window: number;
+  };
+  model_parameters: {
+    s0: number;
+    a: number;
+    tau: number;
+    b: number;
+    c: number;
+  };
   observed_points: Point[];
+  smoothed_points: Point[];
   predicted_points: Point[];
   key_predictions: Point[];
 };
@@ -43,18 +73,48 @@ type LogEvent = {
   payload: Record<string, unknown>;
 };
 
+type DatabaseSummary = {
+  status: {
+    configured: boolean;
+    available: boolean;
+    message: string;
+  };
+  counts: Record<string, number>;
+  recent_events: Array<{ event_type: string; message: string; created_at: string }>;
+  recent_chats: Array<{ id: number; created_at: string; question: string; citation_count: number }>;
+  recent_predictions: Array<{ id: number; created_at: string; file_name: string; method: string }>;
+};
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const EXAMPLE_QUESTIONS = [
+  "锂枝晶如何抑制？请用中文回答并给出引用。",
+  "电解液溶剂化结构会如何影响锂金属负极的 SEI？",
+  "局部高浓度电解液对锂金属电池安全性有什么帮助？",
+  "固态电解质界面为什么会影响循环寿命？",
+  "库伦效率和析锂之间有什么关系？请结合文献回答。",
+  "请分析适用于 600 Wh/kg 锂金属液态电池的电解液设计思路。",
+  "What strategies do the retrieved papers mention for lithium dendrite inhibition or elimination? Answer in English with citations.",
+  "How does electrolyte solvation structure influence SEI formation on lithium metal anodes?",
+  "What do the papers say about localized high concentration electrolytes for lithium metal batteries?",
+  "Which electrolyte design factors are relevant for safe lithium metal batteries? Answer with citations.",
+  "How do Coulombic efficiency and lithium plating relate to cycle life?"
+];
 
 function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [logs, setLogs] = useState<LogEvent[]>([]);
+  const [database, setDatabase] = useState<DatabaseSummary | null>(null);
   const [question, setQuestion] = useState("请分析适用于 600 Wh/kg 锂金属液态电池的电解液设计思路。");
   const [chat, setChat] = useState<ChatResponse | null>(null);
+  const [search, setSearch] = useState<SearchResponse | null>(null);
   const [chatError, setChatError] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [predictError, setPredictError] = useState("");
   const [predictLoading, setPredictLoading] = useState(false);
+  const [ingestLoading, setIngestLoading] = useState(false);
+  const [ingestMessage, setIngestMessage] = useState("");
 
   async function refreshHealth() {
     const response = await fetch(`${API_BASE}/api/health`);
@@ -67,11 +127,18 @@ function App() {
     setLogs(payload.events || []);
   }
 
+  async function refreshDatabase() {
+    const response = await fetch(`${API_BASE}/api/database/summary`);
+    setDatabase(await response.json());
+  }
+
   useEffect(() => {
     refreshHealth().catch(() => setHealth(null));
     refreshLogs().catch(() => setLogs([]));
+    refreshDatabase().catch(() => setDatabase(null));
     const timer = window.setInterval(() => {
       refreshLogs().catch(() => setLogs([]));
+      refreshDatabase().catch(() => setDatabase(null));
     }, 5000);
     return () => window.clearInterval(timer);
   }, []);
@@ -81,6 +148,7 @@ function App() {
     setChatLoading(true);
     setChatError("");
     setChat(null);
+    setSearch(null);
 
     try {
       const response = await fetch(`${API_BASE}/api/chat`, {
@@ -94,10 +162,35 @@ function App() {
       }
       setChat(payload);
       await refreshLogs();
+      await refreshDatabase();
     } catch (error) {
       setChatError(error instanceof Error ? error.message : "问答请求失败");
     } finally {
       setChatLoading(false);
+    }
+  }
+
+  async function searchEvidence() {
+    setSearchLoading(true);
+    setChatError("");
+    setSearch(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/documents/search`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, top_k: 8 })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "检索请求失败");
+      }
+      setSearch(payload);
+      await refreshLogs();
+      await refreshDatabase();
+    } catch (error) {
+      setChatError(error instanceof Error ? error.message : "检索请求失败");
+    } finally {
+      setSearchLoading(false);
     }
   }
 
@@ -127,10 +220,31 @@ function App() {
       }
       setPrediction(payload);
       await refreshLogs();
+      await refreshDatabase();
     } catch (error) {
       setPredictError(error instanceof Error ? error.message : "预测请求失败");
     } finally {
       setPredictLoading(false);
+    }
+  }
+
+  async function runIngest() {
+    setIngestLoading(true);
+    setIngestMessage("");
+    try {
+      const response = await fetch(`${API_BASE}/api/documents/ingest`, { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "文献导入失败");
+      }
+      setIngestMessage(`导入完成：${payload.paper_count} 篇 PDF，${payload.ingested_chunks} 个 chunks`);
+      await refreshHealth();
+      await refreshLogs();
+      await refreshDatabase();
+    } catch (error) {
+      setIngestMessage(error instanceof Error ? error.message : "文献导入失败");
+    } finally {
+      setIngestLoading(false);
     }
   }
 
@@ -148,29 +262,51 @@ function App() {
         <section className="band">
           <div className="section-title">
             <h2>文献问答</h2>
-            <span>{health ? `${health.paper_count} 篇本地 PDF` : "后端未连接"}</span>
+            <span>{health ? `${health.paper_count} 篇 PDF / ${health.vectorstore_chunk_count} chunks` : "后端未连接"}</span>
+          </div>
+          <div className="example-row">
+            {EXAMPLE_QUESTIONS.map((example) => (
+              <button type="button" className="ghost-button" key={example} onClick={() => setQuestion(example)}>
+                {example.length > 34 ? `${example.slice(0, 34)}...` : example}
+              </button>
+            ))}
           </div>
           <form className="qa-form" onSubmit={submitQuestion}>
             <textarea value={question} onChange={(event) => setQuestion(event.target.value)} rows={5} />
-            <button type="submit" disabled={chatLoading}>
+            <div className="action-row">
+              <button type="submit" disabled={chatLoading || searchLoading}>
               {chatLoading ? "检索中" : "提交问题"}
-            </button>
+              </button>
+              <button type="button" className="ghost-button" onClick={searchEvidence} disabled={chatLoading || searchLoading}>
+                {searchLoading ? "检索证据中" : "只看检索证据"}
+              </button>
+            </div>
           </form>
           {chatError && <p className="error">{chatError}</p>}
+          {search && (
+            <div className="answer-layout">
+              <article className="answer-panel">
+                <h3>中文检索扩展词</h3>
+                <p>{search.expanded_terms.length ? search.expanded_terms.join(", ") : "未触发额外术语扩展"}</p>
+              </article>
+              <aside className="citation-panel">
+                <h3>Top-K 检索证据</h3>
+                {search.results.map((citation) => (
+                  <CitationCard citation={citation} key={`search-${citation.id}-${citation.chunk_id}`} />
+                ))}
+              </aside>
+            </div>
+          )}
           {chat && (
             <div className="answer-layout">
               <article className="answer-panel">
                 <h3>回答</h3>
-                <p>{chat.answer}</p>
+                <MarkdownBlock text={chat.answer} />
               </article>
               <aside className="citation-panel">
                 <h3>引用来源</h3>
                 {chat.citations.map((citation) => (
-                  <div className="citation" key={`${citation.id}-${citation.file_name}-${citation.page}`}>
-                    <strong>{citation.id} {citation.file_name}</strong>
-                    <span>page {citation.page ?? "unknown"}</span>
-                    <p>{citation.snippet}</p>
-                  </div>
+                  <CitationCard citation={citation} key={`${citation.id}-${citation.file_name}-${citation.page}`} />
                 ))}
               </aside>
             </div>
@@ -180,7 +316,7 @@ function App() {
         <section className="band">
           <div className="section-title">
             <h2>寿命预测</h2>
-            <span>CSV: cycle, soh</span>
+            <span>CSV: cycle, soh / 示例见 data/examples/task1_soh.csv</span>
           </div>
           <form className="upload-form" onSubmit={submitCsv}>
             <input type="file" name="csv" accept=".csv,text/csv" />
@@ -196,8 +332,14 @@ function App() {
       <aside className="log-panel">
         <div className="section-title">
           <h2>后端状态</h2>
-          <button type="button" onClick={() => { refreshHealth(); refreshLogs(); }}>刷新</button>
+          <button type="button" onClick={() => { refreshHealth(); refreshLogs(); refreshDatabase(); }}>刷新</button>
         </div>
+        {health && <StatusCards health={health} />}
+        <DatabasePanel database={database} />
+        <button className="wide-action" type="button" onClick={runIngest} disabled={ingestLoading}>
+          {ingestLoading ? "导入中" : "重新导入文献"}
+        </button>
+        {ingestMessage && <p className="side-note">{ingestMessage}</p>}
         <pre>{health ? JSON.stringify(health, null, 2) : "Backend disconnected"}</pre>
         <h3>最近日志</h3>
         <div className="logs">
@@ -214,13 +356,138 @@ function App() {
   );
 }
 
+function CitationCard({ citation }: { citation: Citation }) {
+  return (
+    <div className="citation">
+      <strong>{citation.id} {citation.file_name}</strong>
+      <span>page {citation.page ?? "unknown"}{typeof citation.score === "number" ? ` / score ${citation.score.toFixed(4)}` : ""}</span>
+      {citation.chunk_id && <code>{citation.chunk_id}</code>}
+      <p>{citation.snippet}</p>
+    </div>
+  );
+}
+
+function MarkdownBlock({ text }: { text: string }) {
+  return (
+    <div className="markdown-answer">
+      {text.split(/\n{2,}/).map((block, index) => {
+        const trimmed = block.trim();
+        if (!trimmed) {
+          return null;
+        }
+        if (/^[-*]\s+/m.test(trimmed)) {
+          return (
+            <ul key={index}>
+              {trimmed.split(/\n/).map((line) => line.replace(/^[-*]\s+/, "").trim()).filter(Boolean).map((item) => (
+                <li key={item}><InlineMarkdown text={item} /></li>
+              ))}
+            </ul>
+          );
+        }
+        if (/^\d+\.\s+/m.test(trimmed)) {
+          return (
+            <ol key={index}>
+              {trimmed.split(/\n/).map((line) => line.replace(/^\d+\.\s+/, "").trim()).filter(Boolean).map((item) => (
+                <li key={item}><InlineMarkdown text={item} /></li>
+              ))}
+            </ol>
+          );
+        }
+        return <p key={index}><InlineMarkdown text={trimmed} /></p>;
+      })}
+    </div>
+  );
+}
+
+function InlineMarkdown({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return (
+    <>
+      {parts.map((part, index) => {
+        if (part.startsWith("**") && part.endsWith("**")) {
+          return <strong key={index}>{part.slice(2, -2)}</strong>;
+        }
+        return <span key={index}>{part}</span>;
+      })}
+    </>
+  );
+}
+
+function DatabasePanel({ database }: { database: DatabaseSummary | null }) {
+  if (!database) {
+    return <p className="side-note">Database status loading...</p>;
+  }
+  return (
+    <section className="db-panel">
+      <div className="section-title compact">
+        <h3>数据库实时记录</h3>
+        <span>{database.status.available ? "connected" : "offline"}</span>
+      </div>
+      <div className="db-counts">
+        {Object.entries(database.counts).map(([table, count]) => (
+          <div key={table}>
+            <span>{table}</span>
+            <strong>{count}</strong>
+          </div>
+        ))}
+        {!Object.keys(database.counts).length && <p>{database.status.message}</p>}
+      </div>
+      {database.recent_chats.length > 0 && (
+        <>
+          <h3>最近问答记录</h3>
+          {database.recent_chats.slice(0, 3).map((chat) => (
+            <div className="db-row" key={chat.id}>
+              <strong>#{chat.id} / {chat.citation_count} citations</strong>
+              <p>{chat.question}</p>
+            </div>
+          ))}
+        </>
+      )}
+      {database.recent_predictions.length > 0 && (
+        <>
+          <h3>最近预测记录</h3>
+          {database.recent_predictions.slice(0, 3).map((prediction) => (
+            <div className="db-row" key={prediction.id}>
+              <strong>{prediction.file_name}</strong>
+              <p>{prediction.method}</p>
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
 function StatusPills({ health }: { health: Health | null }) {
   return (
     <div className="status-pills">
       <span className={health?.status === "ok" ? "ok" : "bad"}>API</span>
       <span className={health?.embedding_configured ? "ok" : "warn"}>Embedding</span>
       <span className={health?.llm_configured ? "ok" : "warn"}>LLM</span>
-      <span className={health?.mysql_configured ? "ok" : "warn"}>MySQL</span>
+      <span className={health?.mysql_available ? "ok" : "warn"}>MySQL</span>
+    </div>
+  );
+}
+
+function StatusCards({ health }: { health: Health }) {
+  return (
+    <div className="status-grid">
+      <div>
+        <span>PDF</span>
+        <strong>{health.paper_count}</strong>
+      </div>
+      <div>
+        <span>Chunks</span>
+        <strong>{health.vectorstore_chunk_count}</strong>
+      </div>
+      <div>
+        <span>Embedding</span>
+        <strong>{health.embedding_dimensions || "N/A"}</strong>
+      </div>
+      <div>
+        <span>MySQL</span>
+        <strong>{health.mysql_available ? "ready" : health.mysql_configured ? "error" : "off"}</strong>
+      </div>
     </div>
   );
 }
@@ -231,10 +498,25 @@ function PredictionView({ prediction }: { prediction: PredictionResponse }) {
       <div>
         <h3>{prediction.file_name}</h3>
         <p className="muted">Method: {prediction.method}</p>
-        <SohChart observed={prediction.observed_points} predicted={prediction.predicted_points} />
+        <p className="muted">{prediction.model_note}</p>
+        <div className="metric-row">
+          <span>MAE {prediction.metrics.mae}</span>
+          <span>RMSE {prediction.metrics.rmse}</span>
+          <span>R² {prediction.metrics.r2 ?? "N/A"}</span>
+          <span>EOL@80% {prediction.metrics.eol_cycle_at_80_soh ?? "not reached"}</span>
+          <span>outliers {prediction.metrics.hampel_outliers}</span>
+        </div>
+        <SohChart
+          observed={prediction.observed_points}
+          smoothed={prediction.smoothed_points}
+          predicted={prediction.predicted_points}
+        />
       </div>
       <div>
         <h3>关键循环点</h3>
+        <p className="muted">
+          S0 {prediction.model_parameters.s0} / A {prediction.model_parameters.a} / tau {prediction.model_parameters.tau}
+        </p>
         <table>
           <thead>
             <tr>
@@ -256,9 +538,9 @@ function PredictionView({ prediction }: { prediction: PredictionResponse }) {
   );
 }
 
-function SohChart({ observed, predicted }: { observed: Point[]; predicted: Point[] }) {
+function SohChart({ observed, smoothed, predicted }: { observed: Point[]; smoothed: Point[]; predicted: Point[] }) {
   const view = useMemo(() => {
-    const points = [...observed, ...predicted];
+    const points = [...observed, ...smoothed, ...predicted];
     const minX = Math.min(...points.map((point) => point.cycle));
     const maxX = Math.max(...points.map((point) => point.cycle));
     const minY = Math.min(70, ...points.map((point) => point.soh));
@@ -270,19 +552,21 @@ function SohChart({ observed, predicted }: { observed: Point[]; predicted: Point
     };
     return {
       observedPath: observed.map(mapPoint).join(" "),
+      smoothedPath: smoothed.map(mapPoint).join(" "),
       predictedPath: predicted.map(mapPoint).join(" "),
       minX,
       maxX,
       minY,
       maxY
     };
-  }, [observed, predicted]);
+  }, [observed, smoothed, predicted]);
 
   return (
     <svg className="chart" viewBox="0 0 600 280" role="img" aria-label="SOH prediction curve">
       <line x1="40" y1="240" x2="560" y2="240" />
       <line x1="40" y1="40" x2="40" y2="240" />
       <polyline className="predicted" points={view.predictedPath} />
+      <polyline className="smoothed" points={view.smoothedPath} />
       <polyline className="observed" points={view.observedPath} />
       <text x="42" y="30">{view.maxY.toFixed(0)} SOH</text>
       <text x="42" y="264">{view.minY.toFixed(0)} SOH</text>
@@ -293,4 +577,3 @@ function SohChart({ observed, predicted }: { observed: Point[]; predicted: Point
 }
 
 export default App;
-

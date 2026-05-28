@@ -107,6 +107,58 @@
 
 ## Next
 
-- Fill `.env` with a real OpenAI-compatible chat model and embedding model.
-- Run document ingestion after embedding configuration is available.
-- Replace in-memory logs with MySQL persistence after schema decisions are finalized.
+- Keep `.env` local and rotate keys before sharing the project.
+- Improve MySQL persistence once local database credentials are available.
+- Add a small RAG evaluation set before tuning retrieval weights further.
+
+## 2026-05-28 Demo Hardening
+
+- Reviewed the current work against `LLM Algorithm Engineer.md` and a read-only subagent audit.
+- Added a demo checklist and a committed SOH sample CSV.
+- Updated README startup commands to match the root `.venv` layout.
+- Added optional MySQL persistence hooks for system events, chat records, prediction records, and ingest runs.
+- Kept the graceful fallback behavior when MySQL is not configured.
+- Enhanced frontend status display for PDF count, chunk count, embedding dimensions, and MySQL status.
+- Added fixed RAG demo questions and an ingest action in the frontend.
+- Enhanced prediction output with MAE, RMSE, 80% SOH EOL estimate, and a clear baseline-model note.
+
+## 2026-05-28 Task 1 Prediction Integration
+
+- Reviewed Task 1 algorithm files under `../Task 1`.
+- Replaced the Task 2 CSV prediction demo polyfit with the Task 1 semi-empirical SOH method:
+  - Hampel filtering for local outlier handling.
+  - Savitzky-Golay smoothing for the observed trend.
+  - Constrained semi-empirical model: `SOH(N) = S0 + A * (1 - exp(-N / tau)) - B * sqrt(N) - C * N`.
+- Kept API output in percentage units for frontend chart compatibility while fitting the model internally on SOH ratios.
+
+## 2026-05-28 Chinese Search and MySQL Enablement
+
+- Expanded Chinese-to-English battery terminology for RAG retrieval, covering dendrites, lithium plating, lithium metal anodes, electrolyte, solvation, Coulombic efficiency, cycle life, solid electrolytes, and high-concentration electrolytes.
+- Added `POST /api/documents/search` for retrieval-only evidence display without LLM generation.
+- Added a frontend "只看检索证据" action that displays expanded query terms and Top-K chunks.
+- Added `scripts/setup_mysql.ps1` and `docs/mysql-setup.md` so a local MySQL Server can be initialized with `battery_qa` and `battery_qa_user`.
+
+## 2026-05-28 Local MySQL Enabled
+
+- Detected local Windows service `MySQL84` running from `D:\MySQL\bin\mysqld.exe`.
+- Confirmed the database admin user is `root`; `MySQL84` is the service name.
+- Created project database `battery_qa` and project user `battery_qa_user`.
+- Wrote MySQL settings to local ignored `.env`.
+- Restarted FastAPI and verified `/api/health` reports:
+  - `mysql_configured=true`
+  - `mysql_available=true`
+- Triggered document search, SOH prediction, and chat requests.
+- Verified MySQL tables and records:
+  - `system_events`
+  - `chat_records`
+  - `prediction_records`
+  - `ingest_runs`
+
+## 2026-05-28 Demo UX Improvements
+
+- Added `GET /api/database/summary` for MySQL status, table counts, recent chat records, and recent prediction records.
+- Added a right-side database panel in the frontend so users can inspect database activity without knowing SQL.
+- Added lightweight Markdown rendering for generated answers, including bold spans and ordered/unordered lists.
+- Added citation term highlighting using matched retrieval terms returned by the backend.
+- Expanded demo questions in both Chinese and English.
+- Documented that the current system uses LangChain RAG components, not LangGraph.

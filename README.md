@@ -1,13 +1,13 @@
 # AI 电池智能问答系统 MVP
 
-这是面向面试展示的简化版 AI 电池智能问答系统框架。当前版本先搭好前后端真实联动、PDF 文献扫描、RAG 接口占位、CSV 寿命预测基线和过程文档。
+这是面向面试展示的 AI 电池智能问答系统 MVP。当前版本已经打通前后端真实联动、本地 PDF RAG、引用展示、CSV SOH 预测、后端状态面板和可选 MySQL 持久化。CSV 寿命预测模块复用了 Task 1 的半经验 SOH 衰退算法。
 
 ## 技术栈
 
 - Frontend: React + TypeScript + Vite
-- Backend: FastAPI
+- Backend: FastAPI + NumPy/SciPy
 - RAG: LangChain PDF processing + local NumPy vector store + OpenAI-compatible API
-- Data: MySQL 配置预留，当前 MVP 使用内存日志和本地文件
+- Data: local vector store + optional MySQL persistence
 
 ## 当前目录
 
@@ -19,16 +19,16 @@ data/uploads/            CSV 上传目录，不提交文件内容
 storage/vectorstore/     本地向量库目录，不提交文件内容
 docs/exploration-log.md  实现过程记录
 docs/architecture.md     架构说明
+docs/demo-checklist.md   面试演示流程
+docs/mysql-setup.md      MySQL 本机启用说明
+data/examples/           可提交的演示样例
 ```
 
 ## 后端启动
 
 ```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
 健康检查：
@@ -65,6 +65,31 @@ CHAT_MODEL=
 EMBEDDING_API_KEY=
 EMBEDDING_BASE_URL=
 EMBEDDING_MODEL=
+MYSQL_HOST=
+MYSQL_PORT=3306
+MYSQL_USER=
+MYSQL_PASSWORD=
+MYSQL_DATABASE=
 ```
 
-未填写时，`/api/chat` 和 `/api/documents/ingest` 会返回配置缺失提示，框架仍可启动。
+未填写 LLM / embedding 时，`/api/chat` 和 `/api/documents/ingest` 会返回配置缺失提示，框架仍可启动。未填写 MySQL 时，系统会使用内存日志并在 health 中显示 MySQL 未配置。
+
+## MySQL 启用
+
+如果本机已经安装 MySQL Server 8.x，可从项目根目录运行：
+
+```powershell
+.\scripts\setup_mysql.ps1 -WriteEnv
+```
+
+脚本会创建 `battery_qa` 数据库和 `battery_qa_user` 用户，并把连接信息写入本地 `.env`。详细步骤见 `docs/mysql-setup.md`。
+
+## 面试演示
+
+推荐按 `docs/demo-checklist.md` 走完整演示：
+
+1. 启动后端和前端。
+2. 确认右侧状态面板显示 10 篇 PDF、向量库 chunk 数和模型配置状态。
+3. 使用页面里的示例问题测试 RAG 回答和引用。
+4. 上传 `data/examples/soh_sample.csv` 测试 SOH 预测曲线。
+5. 查看右侧最近日志，证明请求由后端真实处理。

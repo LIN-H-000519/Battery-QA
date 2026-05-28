@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from dataclasses import dataclass
@@ -17,6 +18,11 @@ DOCUMENTS_FILE = "documents.json"
 EMBEDDINGS_FILE = "embeddings.npy"
 KEYWORD_WEIGHT = 0.06
 MAX_KEYWORD_BOOST = 0.35
+DENSE_CANDIDATE_COUNT = 40
+SPARSE_CANDIDATE_COUNT = 40
+DOMAIN_CANDIDATE_COUNT = 20
+RRF_K = 60
+MAX_CHUNKS_PER_SOURCE = 2
 
 COMMON_QUERY_TERMS = {
     "what",
@@ -115,6 +121,11 @@ class RetrievedChunk:
     page_content: str
     metadata: dict[str, Any]
     score: float
+    dense_score: float = 0.0
+    sparse_score: float = 0.0
+    domain_score: float = 0.0
+    rrf_score: float = 0.0
+    routes: tuple[str, ...] = ()
 
 
 def _require_embedding_config() -> None:
@@ -201,6 +212,20 @@ def _expanded_query_terms(question: str) -> set[str]:
     return terms
 
 
+def _tokenize(text: str) -> list[str]:
+    normalized = text.lower().replace("-", " ")
+    return [
+        token
+        for token in re.findall(r"[a-zA-Z][a-zA-Z0-9+]*|\d+", normalized)
+        if len(token) >= 2 and token not in COMMON_QUERY_TERMS
+    ]
+
+
+def _query_tokens(question: str) -> list[str]:
+    expanded = " ".join(sorted(_expanded_query_terms(question)))
+    return _tokenize(f"{question} {expanded}")
+
+
 def _keyword_score(question: str, text: str) -> float:
     terms = _expanded_query_terms(question)
     if not terms:
@@ -215,24 +240,143 @@ def _keyword_score(question: str, text: str) -> float:
     return score
 
 
+def _bm25_scores(documents: list[dict[str, Any]], question: str) -> np.ndarray:
+    query_tokens = _query_tokens(question)
+    if not query_tokens or not documents:
+        return np.zeros(len(documents), dtype=np.float32)
+
+    tokenized_documents = [_tokenize(document["page_content"]) for document in documents]
+    document_lengths = np.asarray([len(tokens) for tokens in tokenized_documents], dtype=np.float32)
+    avgdl = float(document_lengths.mean()) if document_lengths.size else 0.0
+    if avgdl == 0.0:
+        return np.zeros(len(documents), dtype=np.float32)
+
+    query_terms = sorted(set(query_tokens))
+    doc_freqs: dict[str, int] = {term: 0 for term in query_terms}
+    term_counts_by_doc = []
+    for tokens in tokenized_documents:
+        counts: dict[str, int] = {}
+        token_set = set(tokens)
+        for term in query_terms:
+            if term in token_set:
+                doc_freqs[term] += 1
+        for token in tokens:
+            if token in doc_freqs:
+                counts[token] = counts.get(token, 0) + 1
+        term_counts_by_doc.append(counts)
+
+    scores = np.zeros(len(documents), dtype=np.float32)
+    total_docs = len(documents)
+    k1 = 1.5
+    b = 0.75
+    for index, counts in enumerate(term_counts_by_doc):
+        doc_length = float(document_lengths[index])
+        for term, tf in counts.items():
+            df = doc_freqs.get(term, 0)
+            if not df:
+                continue
+            idf = math.log(1 + (total_docs - df + 0.5) / (df + 0.5))
+            denominator = tf + k1 * (1 - b + b * doc_length / avgdl)
+            scores[index] += idf * (tf * (k1 + 1)) / denominator
+    return scores
+
+
+def _route_ranks(scores: np.ndarray, limit: int, minimum_score: float = 0.0) -> dict[int, int]:
+    if scores.size == 0:
+        return {}
+    ordered = np.argsort(scores)[::-1]
+    ranks: dict[int, int] = {}
+    for rank, index in enumerate(ordered[:limit], start=1):
+        if float(scores[index]) <= minimum_score:
+            continue
+        ranks[int(index)] = rank
+    return ranks
+
+
+def _balance_by_source(ranked: list[RetrievedChunk], k: int) -> list[RetrievedChunk]:
+    selected: list[RetrievedChunk] = []
+    source_counts: dict[str, int] = {}
+    deferred: list[RetrievedChunk] = []
+    for chunk in ranked:
+        source = chunk.metadata.get("file_name") or chunk.metadata.get("source_file") or chunk.metadata.get("source") or "unknown"
+        if source_counts.get(source, 0) < MAX_CHUNKS_PER_SOURCE:
+            selected.append(chunk)
+            source_counts[source] = source_counts.get(source, 0) + 1
+        else:
+            deferred.append(chunk)
+        if len(selected) == k:
+            return selected
+
+    for chunk in deferred:
+        if len(selected) == k:
+            break
+        selected.append(chunk)
+    return selected
+
+
 def _rank_documents(
     documents: list[dict[str, Any]],
     vector_scores: np.ndarray,
     question: str,
     k: int,
 ) -> list[RetrievedChunk]:
-    ranked = []
+    if not documents:
+        return []
+
+    dense_ranks = _route_ranks(vector_scores, DENSE_CANDIDATE_COUNT)
+    sparse_scores = _bm25_scores(documents, question)
+    sparse_ranks = _route_ranks(sparse_scores, SPARSE_CANDIDATE_COUNT, minimum_score=0.0)
+    domain_scores = np.asarray([_keyword_score(question, document["page_content"]) for document in documents], dtype=np.float32)
+    domain_ranks = _route_ranks(domain_scores, DOMAIN_CANDIDATE_COUNT, minimum_score=0.0)
+
+    candidates = set(dense_ranks) | set(sparse_ranks) | set(domain_ranks)
+    ranked: list[RetrievedChunk] = []
     for index, document in enumerate(documents):
-        keyword_boost = min(_keyword_score(question, document["page_content"]) * KEYWORD_WEIGHT, MAX_KEYWORD_BOOST)
+        if index not in candidates:
+            continue
+        routes = []
+        rrf_score = 0.0
+        if index in dense_ranks:
+            routes.append("Dense")
+            rrf_score += 1 / (RRF_K + dense_ranks[index])
+        if index in sparse_ranks:
+            routes.append("BM25")
+            rrf_score += 1 / (RRF_K + sparse_ranks[index])
+        if index in domain_ranks:
+            routes.append("Domain")
+            rrf_score += 1 / (RRF_K + domain_ranks[index])
+        domain_boost = min(float(domain_scores[index]) * KEYWORD_WEIGHT, MAX_KEYWORD_BOOST)
+        final_score = rrf_score + domain_boost
         ranked.append(
             RetrievedChunk(
                 page_content=document["page_content"],
                 metadata={**document["metadata"], "chunk_id": document.get("id")},
-                score=float(vector_scores[index] + keyword_boost),
+                score=float(final_score),
+                dense_score=float(vector_scores[index]),
+                sparse_score=float(sparse_scores[index]),
+                domain_score=float(domain_scores[index]),
+                rrf_score=float(rrf_score),
+                routes=tuple(routes),
             )
         )
     ranked.sort(key=lambda item: item.score, reverse=True)
-    return ranked[:k]
+    return _balance_by_source(ranked, k)
+
+
+def _clean_page_text(text: str) -> str:
+    lines = []
+    for line in text.splitlines():
+        stripped = re.sub(r"\s+", " ", line).strip()
+        if not stripped:
+            continue
+        if re.fullmatch(r"\d+", stripped):
+            continue
+        if stripped.lower().startswith(("copyright", "journal of", "available online")):
+            continue
+        lines.append(stripped)
+    cleaned = "\n".join(lines)
+    cleaned = re.sub(r"\n\s*references\s*\n.*", "", cleaned, flags=re.IGNORECASE | re.DOTALL)
+    return cleaned.strip()
 
 
 def ingest_documents() -> dict[str, Any]:
@@ -253,19 +397,29 @@ def ingest_documents() -> dict[str, Any]:
         loader = PyPDFLoader(str(pdf_path))
         pages = loader.load()
         for page in pages:
+            page.page_content = _clean_page_text(page.page_content)
             page.metadata["paper_id"] = pdf_path.stem
+            page.metadata["paper_title"] = pdf_path.stem.replace("_", " ").replace("-", " ")
             page.metadata["file_name"] = pdf_path.name
+            page.metadata["source_file"] = pdf_path.name
         chunks.extend(splitter.split_documents(pages))
 
     documents = []
     texts = []
     for index, chunk in enumerate(chunks):
+        if len(chunk.page_content.strip()) < 180:
+            continue
         chunk_id = f"{chunk.metadata.get('paper_id', 'paper')}:p{chunk.metadata.get('page', 0)}:c{index}"
+        metadata = {
+            **chunk.metadata,
+            "chunk_index": index,
+            "source_file": chunk.metadata.get("source_file") or chunk.metadata.get("file_name"),
+        }
         documents.append(
             {
                 "id": chunk_id,
                 "page_content": chunk.page_content,
-                "metadata": chunk.metadata,
+                "metadata": metadata,
             }
         )
         texts.append(chunk.page_content)
@@ -316,6 +470,11 @@ def _citation_payload(docs: list[RetrievedChunk], question: str = "") -> list[di
                 "file_name": source,
                 "page": page,
                 "score": round(doc.score, 6),
+                "dense_score": round(doc.dense_score, 6),
+                "sparse_score": round(doc.sparse_score, 6),
+                "domain_score": round(doc.domain_score, 6),
+                "rrf_score": round(doc.rrf_score, 6),
+                "routes": list(doc.routes),
                 "matched_terms": matched_terms[:12],
                 "snippet": snippet,
             }
@@ -329,6 +488,13 @@ def search_documents(question: str, k: int = 5) -> dict[str, Any]:
     return {
         "question": question,
         "expanded_terms": sorted(_expanded_query_terms(question)),
+        "search_strategy": {
+            "dense_top_k": DENSE_CANDIDATE_COUNT,
+            "sparse_top_k": SPARSE_CANDIDATE_COUNT,
+            "domain_top_k": DOMAIN_CANDIDATE_COUNT,
+            "fusion": "reciprocal_rank_fusion",
+            "context_max_chunks_per_source": MAX_CHUNKS_PER_SOURCE,
+        },
         "results": _citation_payload(docs, question),
     }
 

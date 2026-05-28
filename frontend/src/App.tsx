@@ -19,6 +19,11 @@ type Citation = {
   file_name: string;
   page: number | null;
   score?: number;
+  dense_score?: number;
+  sparse_score?: number;
+  domain_score?: number;
+  rrf_score?: number;
+  routes?: string[];
   matched_terms?: string[];
   snippet: string;
 };
@@ -32,6 +37,13 @@ type ChatResponse = {
 type SearchResponse = {
   question: string;
   expanded_terms: string[];
+  search_strategy?: {
+    dense_top_k: number;
+    sparse_top_k: number;
+    domain_top_k: number;
+    fusion: string;
+    context_max_chunks_per_source: number;
+  };
   results: Citation[];
 };
 
@@ -288,6 +300,14 @@ function App() {
               <article className="answer-panel">
                 <h3>中文检索扩展词</h3>
                 <p>{search.expanded_terms.length ? search.expanded_terms.join(", ") : "未触发额外术语扩展"}</p>
+                {search.search_strategy && (
+                  <div className="route-summary">
+                    <span>Dense top {search.search_strategy.dense_top_k}</span>
+                    <span>BM25 top {search.search_strategy.sparse_top_k}</span>
+                    <span>Domain top {search.search_strategy.domain_top_k}</span>
+                    <span>{search.search_strategy.fusion}</span>
+                  </div>
+                )}
               </article>
               <aside className="citation-panel">
                 <h3>Top-K 检索证据</h3>
@@ -361,6 +381,22 @@ function CitationCard({ citation }: { citation: Citation }) {
     <div className="citation">
       <strong>{citation.id} {citation.file_name}</strong>
       <span>page {citation.page ?? "unknown"}{typeof citation.score === "number" ? ` / score ${citation.score.toFixed(4)}` : ""}</span>
+      {citation.routes && citation.routes.length > 0 && (
+        <div className="route-row">
+          {citation.routes.map((route) => (
+            <span key={route}>{route}</span>
+          ))}
+        </div>
+      )}
+      <div className="score-grid">
+        {typeof citation.dense_score === "number" && <span>Dense {citation.dense_score.toFixed(4)}</span>}
+        {typeof citation.sparse_score === "number" && <span>BM25 {citation.sparse_score.toFixed(4)}</span>}
+        {typeof citation.domain_score === "number" && <span>Domain {citation.domain_score.toFixed(2)}</span>}
+        {typeof citation.rrf_score === "number" && <span>RRF {citation.rrf_score.toFixed(4)}</span>}
+      </div>
+      {citation.matched_terms && citation.matched_terms.length > 0 && (
+        <p className="matched-terms">Matched: {citation.matched_terms.join(", ")}</p>
+      )}
       {citation.chunk_id && <code>{citation.chunk_id}</code>}
       <p>{citation.snippet}</p>
     </div>

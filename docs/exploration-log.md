@@ -159,6 +159,17 @@
 - Added `GET /api/database/summary` for MySQL status, table counts, recent chat records, and recent prediction records.
 - Added a right-side database panel in the frontend so users can inspect database activity without knowing SQL.
 - Added lightweight Markdown rendering for generated answers, including bold spans and ordered/unordered lists.
-- Added citation term highlighting using matched retrieval terms returned by the backend.
+- Removed citation term highlighting after user feedback; citations now keep plain snippets while still exposing matched terms as retrieval metadata.
 - Expanded demo questions in both Chinese and English.
 - Documented that the current system uses LangChain RAG components, not LangGraph.
+
+## 2026-05-28 Hybrid Retrieval Upgrade
+
+- Upgraded retrieval from Dense cosine plus keyword boost to a lightweight hybrid design:
+  - Dense route: embedding cosine candidates.
+  - BM25 route: local sparse retrieval over chunk text.
+  - Domain route: bilingual battery terminology matching.
+  - Fusion: reciprocal rank fusion with a small domain boost.
+- Added route-level scores to retrieval payloads so the frontend can explain why a chunk was selected.
+- Added light chunk cleanup and richer metadata for future ingestion runs, including `paper_title`, `source_file`, and `chunk_index`.
+- Added `data/examples/retrieval_eval_questions.json` with 10 Chinese and 10 English retrieval evaluation questions.

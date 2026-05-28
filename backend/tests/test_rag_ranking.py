@@ -1,6 +1,9 @@
+import json
+from pathlib import Path
+
 import numpy as np
 
-from app.services.rag_service import _expanded_query_terms, _rank_documents
+from app.services.rag_service import _bm25_scores, _expanded_query_terms, _rank_documents
 
 
 def test_hybrid_ranking_boosts_domain_keyword_matches():
@@ -30,6 +33,10 @@ def test_hybrid_ranking_boosts_domain_keyword_matches():
 
     assert ranked[0].metadata["file_name"] == "safe-lithium-metal.pdf"
     assert ranked[0].score > ranked[1].score
+    assert "BM25" in ranked[0].routes
+    assert "Domain" in ranked[0].routes
+    assert ranked[0].sparse_score > 0
+    assert ranked[0].domain_score > 0
 
 
 def test_chinese_query_expands_to_english_battery_terms():
@@ -62,3 +69,32 @@ def test_hybrid_ranking_boosts_chinese_lithium_plating_query():
     ranked = _rank_documents(documents, vector_scores, "析锂如何影响库伦效率和循环寿命？", k=2)
 
     assert ranked[0].metadata["file_name"] == "plating.pdf"
+
+
+def test_bm25_scores_sparse_keyword_route_without_embeddings():
+    documents = [
+        {
+            "id": "general",
+            "page_content": "Battery cells contain electrodes and separators.",
+            "metadata": {"file_name": "general.pdf", "page": 1},
+        },
+        {
+            "id": "sei",
+            "page_content": "Electrolyte solvation structure changes SEI formation on lithium metal anodes.",
+            "metadata": {"file_name": "sei.pdf", "page": 5},
+        },
+    ]
+
+    scores = _bm25_scores(documents, "电解液溶剂化结构如何影响 SEI？")
+
+    assert scores[1] > scores[0]
+
+
+def test_retrieval_eval_set_covers_chinese_and_english_questions():
+    eval_path = Path(__file__).resolve().parents[2] / "data" / "examples" / "retrieval_eval_questions.json"
+    cases = json.loads(eval_path.read_text(encoding="utf-8"))
+
+    assert len(cases) == 20
+    assert sum(case["language"] == "zh" for case in cases) == 10
+    assert sum(case["language"] == "en" for case in cases) == 10
+    assert all(case["expected_terms"] for case in cases)

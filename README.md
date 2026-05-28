@@ -6,7 +6,7 @@
 
 - Frontend: React + TypeScript + Vite
 - Backend: FastAPI + NumPy/SciPy
-- RAG: LangChain PDF processing + local NumPy vector store + OpenAI-compatible API
+- RAG: LangChain PDF processing + local NumPy vector store + BM25/Dense/Domain hybrid retrieval + OpenAI-compatible API
 - Data: local vector store + optional MySQL persistence
 
 ## 当前目录
@@ -23,6 +23,8 @@ docs/demo-checklist.md   面试演示流程
 docs/mysql-setup.md      MySQL 本机启用说明
 data/examples/           可提交的演示样例
 ```
+
+`data/examples/retrieval_eval_questions.json` contains 20 fixed Chinese/English retrieval questions for regression checks and interview discussion.
 
 ## 后端启动
 

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "zh-dendrite-suppression",
+    "language": "zh",
+    "question": "锂枝晶如何抑制或消除？",
+    "expected_terms": ["dendrite", "suppress", "inhibition", "elimination"]
+  },
+  {
+    "id": "zh-sei-lithium-metal",
+    "language": "zh",
+    "question": "SEI 界面如何影响锂金属负极的稳定性？",
+    "expected_terms": ["sei", "interphase", "lithium metal anode"]
+  },
+  {
+    "id": "zh-solvation",
+    "language": "zh",
+    "question": "电解液溶剂化结构对锂离子传输和界面形成有什么作用？",
+    "expected_terms": ["electrolyte", "solvation", "coordination"]
+  },
+  {
+    "id": "zh-ionic-liquid",
+    "language": "zh",
+    "question": "离子液体电解液与锂负极相容性如何？",
+    "expected_terms": ["ionic liquid", "electrolyte", "lithium anode"]
+  },
+  {
+    "id": "zh-lhce",
+    "language": "zh",
+    "question": "局部高浓度电解液为什么可能改善锂金属电池安全性？",
+    "expected_terms": ["localized high concentration electrolyte", "lhce", "safety"]
+  },
+  {
+    "id": "zh-coulombic-efficiency",
+    "language": "zh",
+    "question": "库伦效率和锂沉积可逆性之间有什么关系？",
+    "expected_terms": ["coulombic efficiency", "reversibility", "deposition"]
+  },
+  {
+    "id": "zh-cycle-life",
+    "language": "zh",
+    "question": "哪些因素会影响锂金属电池循环寿命？",
+    "expected_terms": ["cycle life", "cycling stability", "lithium metal"]
+  },
+  {
+    "id": "zh-solid-electrolyte",
+    "language": "zh",
+    "question": "固态电解质界面对锂金属负极有什么影响？",
+    "expected_terms": ["solid electrolyte", "interface", "lithium metal anode"]
+  },
+  {
+    "id": "zh-plating",
+    "language": "zh",
+    "question": "析锂或锂沉积不均匀会带来什么风险？",
+    "expected_terms": ["lithium plating", "deposition", "safety"]
+  },
+  {
+    "id": "zh-high-energy",
+    "language": "zh",
+    "question": "600 Wh/kg 锂金属液态电池需要怎样的电解液设计？",
+    "expected_terms": ["lithium metal", "electrolyte", "safety"]
+  },
+  {
+    "id": "en-dendrite-suppression",
+    "language": "en",
+    "question": "What strategies are mentioned for lithium dendrite inhibition or elimination?",
+    "expected_terms": ["dendrite", "suppression", "elimination"]
+  },
+  {
+    "id": "en-sei-formation",
+    "language": "en",
+    "question": "How does electrolyte solvation structure influence SEI formation?",
+    "expected_terms": ["solvation", "SEI", "interphase"]
+  },
+  {
+    "id": "en-lithium-plating",
+    "language": "en",
+    "question": "How does lithium plating affect Coulombic efficiency and cycle life?",
+    "expected_terms": ["lithium plating", "coulombic efficiency", "cycle life"]
+  },
+  {
+    "id": "en-lhce",
+    "language": "en",
+    "question": "What do the papers say about localized high concentration electrolytes?",
+    "expected_terms": ["localized high concentration electrolyte", "lhce", "electrolyte"]
+  },
+  {
+    "id": "en-ionic-liquid",
+    "language": "en",
+    "question": "What is the role of room-temperature ionic liquids in lithium battery electrolytes?",
+    "expected_terms": ["ionic liquid", "electrolyte", "lithium"]
+  },
+  {
+    "id": "en-solid-electrolyte",
+    "language": "en",
+    "question": "How do solid electrolytes change the lithium metal interface?",
+    "expected_terms": ["solid electrolyte", "interface", "lithium metal"]
+  },
+  {
+    "id": "en-safety",
+    "language": "en",
+    "question": "Which electrolyte design factors are relevant for safe lithium metal batteries?",
+    "expected_terms": ["electrolyte", "safety", "lithium metal"]
+  },
+  {
+    "id": "en-cycle-retention",
+    "language": "en",
+    "question": "What mechanisms are connected to capacity retention during cycling?",
+    "expected_terms": ["capacity retention", "cycling stability", "SEI"]
+  },
+  {
+    "id": "en-solvent-salt",
+    "language": "en",
+    "question": "How do solvents and lithium salts affect electrolyte behavior?",
+    "expected_terms": ["solvent", "salt", "electrolyte"]
+  },
+  {
+    "id": "en-high-energy",
+    "language": "en",
+    "question": "What electrolyte requirements matter for high energy lithium metal cells?",
+    "expected_terms": ["electrolyte", "lithium metal", "high energy"]
+  }
+]

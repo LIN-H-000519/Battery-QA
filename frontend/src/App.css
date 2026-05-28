@@ -249,6 +249,37 @@ input[type="file"] {
   margin: 4px 0;
 }
 
+.route-summary,
+.route-row,
+.score-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.route-summary span,
+.route-row span,
+.score-grid span {
+  background: #eef3eb;
+  border-radius: 6px;
+  color: #34473a;
+  font-size: 12px;
+  padding: 5px 7px;
+}
+
+.route-row span {
+  background: #e7f5ed;
+  color: #1f5c3f;
+  font-weight: 700;
+}
+
+.matched-terms {
+  color: #607267;
+  font-size: 13px;
+  margin: 8px 0;
+}
+
 .citation code {
   background: #eef3eb;
   border-radius: 4px;

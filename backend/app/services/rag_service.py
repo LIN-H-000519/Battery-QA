@@ -15,7 +15,7 @@ class RagConfigurationError(RuntimeError):
 def _require_embedding_config() -> None:
     if not settings.embedding_ready:
         raise RagConfigurationError(
-            "Embedding is not configured. Fill OPENAI_API_KEY, OPENAI_BASE_URL, and EMBEDDING_MODEL in .env."
+            "Embedding is not configured. Fill EMBEDDING_API_KEY, EMBEDDING_BASE_URL, and EMBEDDING_MODEL in .env."
         )
 
 
@@ -27,12 +27,14 @@ def _require_llm_config() -> None:
 
 
 def _embeddings():
+    import httpx
     from langchain_openai import OpenAIEmbeddings
 
     return OpenAIEmbeddings(
-        api_key=settings.openai_api_key,
-        base_url=settings.openai_base_url,
+        api_key=settings.embedding_api_key,
+        base_url=settings.embedding_base_url,
         model=settings.embedding_model,
+        http_client=httpx.Client(trust_env=False, timeout=60),
     )
 
 
@@ -86,6 +88,7 @@ def answer_question(question: str, k: int = 5) -> dict[str, Any]:
     _require_embedding_config()
     _require_llm_config()
 
+    import httpx
     from langchain_openai import ChatOpenAI
 
     store = _vectorstore()
@@ -125,6 +128,7 @@ def answer_question(question: str, k: int = 5) -> dict[str, Any]:
         base_url=settings.openai_base_url,
         model=settings.chat_model,
         temperature=0.2,
+        http_client=httpx.Client(trust_env=False, timeout=60),
     )
     response = llm.invoke(prompt)
 
@@ -133,4 +137,3 @@ def answer_question(question: str, k: int = 5) -> dict[str, Any]:
         "citations": citations,
         "retrieved_chunks": citations,
     }
-

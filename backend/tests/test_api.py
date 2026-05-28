@@ -1,3 +1,12 @@
+import os
+
+os.environ["OPENAI_API_KEY"] = ""
+os.environ["OPENAI_BASE_URL"] = ""
+os.environ["CHAT_MODEL"] = ""
+os.environ["EMBEDDING_API_KEY"] = ""
+os.environ["EMBEDDING_BASE_URL"] = ""
+os.environ["EMBEDDING_MODEL"] = ""
+
 from fastapi.testclient import TestClient
 
 from app.main import app

@@ -14,9 +14,8 @@ The system is split into a React frontend and a FastAPI backend. The backend own
 
 ## Configuration
 
-Real secrets are not committed. Copy `.env.example` to `.env` and fill the OpenAI-compatible and MySQL settings when ready.
+Real secrets are not committed. Copy `.env.example` to `.env` and fill the OpenAI-compatible and MySQL settings when ready. Chat and embedding providers can be different by setting `OPENAI_*` for chat and `EMBEDDING_*` for retrieval.
 
 ## Persistence
 
 The MVP stores vector data in `storage/vectorstore/` and keeps demo logs in memory. MySQL configuration is reserved for the next stage, where document metadata, chunk metadata, question logs, and prediction records can be persisted.
-

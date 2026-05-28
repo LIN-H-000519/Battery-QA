@@ -24,7 +24,9 @@ class Settings:
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     openai_base_url: str = os.getenv("OPENAI_BASE_URL", "")
     chat_model: str = os.getenv("CHAT_MODEL", "")
-    embedding_model: str = os.getenv("EMBEDDING_MODEL", "")
+    embedding_api_key: str = os.getenv("EMBEDDING_API_KEY", "") or os.getenv("OPENAI_API_KEY", "")
+    embedding_base_url: str = os.getenv("EMBEDDING_BASE_URL", "") or os.getenv("OPENAI_BASE_URL", "")
+    embedding_model: str = os.getenv("EMBEDDING_MODEL", "").strip()
     mysql_host: str = os.getenv("MYSQL_HOST", "")
     mysql_port: str = os.getenv("MYSQL_PORT", "3306")
     mysql_user: str = os.getenv("MYSQL_USER", "")
@@ -40,7 +42,7 @@ class Settings:
 
     @property
     def embedding_ready(self) -> bool:
-        return bool(self.openai_api_key and self.openai_base_url and self.embedding_model)
+        return bool(self.embedding_api_key and self.embedding_base_url and self.embedding_model)
 
 
 settings = Settings()

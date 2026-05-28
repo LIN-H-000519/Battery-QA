@@ -47,6 +47,23 @@
 - Started Vite on `http://127.0.0.1:5173` and verified the page returns HTTP 200.
 - Tested `/api/predict` with a temporary CSV. Adjusted the default prediction horizon so the demo curve extrapolates to nearby future cycles instead of an unrealistic long range.
 
+## 2026-05-28 10:55
+
+- Added separate chat and embedding provider settings:
+  - `OPENAI_*` for the DeepSeek chat model.
+  - `EMBEDDING_*` for the GLM embedding endpoint.
+- Created local `.env` with user-provided credentials. This file is ignored by git.
+- Updated tests so they do not call external LLM or embedding APIs even when `.env` exists.
+- Verified local config loading:
+  - `llm_ready=True`
+  - `embedding_ready=True`
+- Direct `curl` checks showed both provider endpoints are reachable without Clash proxy.
+- Clash proxy on the detected local port caused TLS handshake failure for these API endpoints, so the backend now creates OpenAI-compatible clients with `httpx.Client(trust_env=False)`.
+- Verified LangChain embedding call with a short input. Returned embedding dimension: 2048.
+- Verified LangChain chat call with a short prompt. Returned: `OK`.
+- Restarted FastAPI and confirmed `/api/health` reports both LLM and embedding configured.
+- Did not run full 10-PDF ingestion yet to avoid consuming embedding quota without explicit confirmation.
+
 ## Next
 
 - Fill `.env` with a real OpenAI-compatible chat model and embedding model.

@@ -53,6 +53,56 @@ DOMAIN_SYNONYMS = {
     "elimination": {"eliminate", "elimination", "eliminating", "remove", "consume", "consuming"},
     "safety": {"safety", "safe", "short circuit", "short-circuit"},
     "sei": {"sei", "solid electrolyte interphase", "interphase"},
+    "lithium plating": {"lithium plating", "plating", "deposition", "lithium deposition"},
+    "lithium metal anode": {"lithium metal anode", "lithium anode", "li metal", "lithium metal"},
+    "electrolyte": {"electrolyte", "electrolytes", "solvent", "solvents", "salt", "salts"},
+    "solvation": {"solvation", "solvated", "solvate", "coordination", "solvation structure"},
+    "coulombic efficiency": {"coulombic efficiency", "ce", "reversibility", "irreversible capacity"},
+    "cycle life": {"cycle life", "cycling stability", "cycle stability", "lifetime", "capacity retention"},
+    "solid electrolyte": {"solid electrolyte", "solid-state electrolyte", "solid state electrolyte", "ceramic electrolyte"},
+    "high concentration electrolyte": {
+        "high concentration electrolyte",
+        "high-concentration electrolyte",
+        "concentrated electrolyte",
+        "localized high concentration electrolyte",
+        "localized high-concentration electrolyte",
+        "lhce",
+    },
+    "interface": {"interface", "interfacial", "interphase", "passivation layer"},
+}
+
+CHINESE_QUERY_SYNONYMS = {
+    "枝晶": "dendrite",
+    "锂枝晶": "dendrite",
+    "抑制": "inhibition",
+    "消除": "elimination",
+    "安全": "safety",
+    "短路": "safety",
+    "sei": "sei",
+    "SEI": "sei",
+    "界面": "interface",
+    "界面膜": "sei",
+    "固态电解质界面": "sei",
+    "析锂": "lithium plating",
+    "镀锂": "lithium plating",
+    "锂沉积": "lithium plating",
+    "锂金属负极": "lithium metal anode",
+    "锂负极": "lithium metal anode",
+    "锂金属": "lithium metal anode",
+    "电解液": "electrolyte",
+    "溶剂": "electrolyte",
+    "锂盐": "electrolyte",
+    "溶剂化": "solvation",
+    "配位": "solvation",
+    "库伦效率": "coulombic efficiency",
+    "库仑效率": "coulombic efficiency",
+    "循环寿命": "cycle life",
+    "寿命": "cycle life",
+    "容量保持": "cycle life",
+    "固态电解质": "solid electrolyte",
+    "固体电解质": "solid electrolyte",
+    "高浓度电解液": "high concentration electrolyte",
+    "局部高浓度电解液": "high concentration electrolyte",
 }
 
 
@@ -140,14 +190,10 @@ def _expanded_query_terms(question: str) -> set[str]:
         if len(token) >= 3 and token not in COMMON_QUERY_TERMS
     }
 
-    if "枝晶" in question:
-        terms.update(DOMAIN_SYNONYMS["dendrite"])
-    if "抑制" in question:
-        terms.update(DOMAIN_SYNONYMS["inhibition"])
-    if "消除" in question:
-        terms.update(DOMAIN_SYNONYMS["elimination"])
-    if "界面" in question:
-        terms.update(DOMAIN_SYNONYMS["sei"])
+    for chinese_term, synonym_key in CHINESE_QUERY_SYNONYMS.items():
+        if chinese_term in question and synonym_key in DOMAIN_SYNONYMS:
+            terms.add(synonym_key)
+            terms.update(DOMAIN_SYNONYMS[synonym_key])
 
     for key, synonyms in DOMAIN_SYNONYMS.items():
         if key in terms or terms.intersection(synonyms):
@@ -181,7 +227,7 @@ def _rank_documents(
         ranked.append(
             RetrievedChunk(
                 page_content=document["page_content"],
-                metadata=document["metadata"],
+                metadata={**document["metadata"], "chunk_id": document.get("id")},
                 score=float(vector_scores[index] + keyword_boost),
             )
         )
@@ -251,6 +297,42 @@ def _similarity_search(question: str, k: int) -> list[RetrievedChunk]:
     return _rank_documents(documents, scores, question, k)
 
 
+def _citation_payload(docs: list[RetrievedChunk], question: str = "") -> list[dict[str, Any]]:
+    expanded_terms = _expanded_query_terms(question) if question else set()
+    citations = []
+    for index, doc in enumerate(docs, start=1):
+        source = doc.metadata.get("file_name") or doc.metadata.get("source") or "unknown"
+        page = doc.metadata.get("page")
+        snippet = doc.page_content[:520]
+        matched_terms = sorted(
+            term
+            for term in expanded_terms
+            if len(term) >= 3 and term.lower() in snippet.lower()
+        )
+        citations.append(
+            {
+                "id": f"[{index}]",
+                "chunk_id": doc.metadata.get("chunk_id"),
+                "file_name": source,
+                "page": page,
+                "score": round(doc.score, 6),
+                "matched_terms": matched_terms[:12],
+                "snippet": snippet,
+            }
+        )
+    return citations
+
+
+def search_documents(question: str, k: int = 5) -> dict[str, Any]:
+    _require_embedding_config()
+    docs = _similarity_search(question, k=k)
+    return {
+        "question": question,
+        "expanded_terms": sorted(_expanded_query_terms(question)),
+        "results": _citation_payload(docs, question),
+    }
+
+
 def answer_question(question: str, k: int = 5) -> dict[str, Any]:
     _require_embedding_config()
     _require_llm_config()
@@ -267,21 +349,12 @@ def answer_question(question: str, k: int = 5) -> dict[str, Any]:
         }
 
     context_blocks = []
-    citations = []
     for index, doc in enumerate(docs, start=1):
         source = doc.metadata.get("file_name") or doc.metadata.get("source") or "unknown"
         page = doc.metadata.get("page")
         citation_id = f"[{index}]"
         context_blocks.append(f"{citation_id} Source: {source}, page: {page}\n{doc.page_content}")
-        citations.append(
-            {
-                "id": citation_id,
-                "file_name": source,
-                "page": page,
-                "score": round(doc.score, 6),
-                "snippet": doc.page_content[:320],
-            }
-        )
+    citations = _citation_payload(docs, question)
 
     prompt = (
         "你是电池领域文献问答助手。只允许基于给定文献片段回答。"

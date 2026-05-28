@@ -6,6 +6,8 @@ from threading import Lock
 from typing import Any, Optional
 from uuid import uuid4
 
+from app.core.db_store import persist_event
+
 
 _events: deque[dict[str, Any]] = deque(maxlen=100)
 _lock = Lock()
@@ -21,6 +23,7 @@ def add_event(event_type: str, message: str, payload: Optional[dict[str, Any]] =
     }
     with _lock:
         _events.appendleft(event)
+    persist_event(event)
     return event
 
 
